@@ -1,25 +1,23 @@
 {
   "name": "منصة خدمات - Khdamat",
   "short_name": "خدمات",
-  "description": "منصة خدمات لربط أصحاب العمل بمزودي الخدمات",
-  "start_url": "/khda/",
-  "scope": "/khda/",
+  "description": "منصة خدمات متكاملة للربط بين أصحاب الأعمال ومزودي الخدمات",
+  "start_url": "./",
   "display": "standalone",
-  "background_color": "#ffffff",
-  "theme_color": "#2e7d32",
-  "orientation": "portrait",
-  "dir": "rtl",
-  "lang": "ar",
+  "background_color": "#f8f9fa",
+  "theme_color": "#1e7d22",
   "icons": [
     {
-      "src": "/khda/73a4c087-8b39-4c4b-939e-ec4941fdb542%20(1).png",
+      "src": "73a4c087-8b39-4c4b-939e-ec4941fdb542%20(1).png",
       "sizes": "192x192",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any maskable"
     },
     {
-      "src": "/khda/73a4c087-8b39-4c4b-939e-ec4941fdb542%20(1).png",
+      "src": "73a4c087-8b39-4c4b-939e-ec4941fdb542%20(1).png",
       "sizes": "512x512",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any maskable"
     }
   ]
 }

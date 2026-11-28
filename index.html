@@ -3,6 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <!-- ✅ لون شريط الحالة في الهاتف (يأخذ لون التطبيق الأخضر) -->
+    <meta name="theme-color" content="#1e7d22">
     <title>منصة خدمات - Khdamat</title>
     <script>
     window.onerror = function(msg, url, line) {
@@ -31,6 +33,7 @@
                 <input type="email" id="login-email" data-i18n-placeholder="email" placeholder="البريد الإلكتروني">
                 <input type="password" id="login-password" data-i18n-placeholder="password" placeholder="كلمة المرور">
                 <button class="btn btn-primary" id="btn-do-login" data-i18n="login_btn">دخول</button>
+                
                 <!-- ✅ NEW: روابط الاستعادة -->
                 <div style="display:flex; justify-content:space-between; margin-top:10px; gap:10px;">
                     <a href="#" id="link-forgot-password" style="color:var(--primary); font-size:13px; font-weight:bold; text-decoration:none; flex:1; text-align:right;">🔐 نسيت كلمة المرور؟</a>
@@ -126,5 +129,20 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <script src="app.js"></script>
+
+    <!-- ✅ NEW: تسجيل الـ Service Worker لتثبيت التطبيق -->
+    <script>
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', function() {
+                navigator.serviceWorker.register('./sw.js')
+                .then(function(reg) {
+                    console.log('Service Worker registered successfully.', reg);
+                })
+                .catch(function(err) {
+                    console.log('Service Worker registration failed:', err);
+                });
+            });
+        }
+    </script>
 </body>
 </html>
