@@ -713,7 +713,47 @@ function showForgotEmail() {
 }
 
 // ================= 6. التنقل =================
-function navTo(page, fromHistory) {
+// ✅ إعدادات سجل الهاتف المحدثة (الخروج من التبويب فوراً)
+history.replaceState({ page: 'home' }, '', '#home');
+history.pushState({ page: 'home' }, '', '#home'); // فخ لمنع الإغلاق المفاجئ
+
+var isExiting = false; // متغير لمنع تكرار رسالة الخروج
+
+window.addEventListener('popstate', function(event) {
+    if (isExiting) return; // إذا كان المستخدم وافق على الخروج، اترك المتصفح يغلقه
+    if (Swal.isVisible()) return; // إذا كانت هناك رسالة مفتوحة، لا تفعل شيئاً
+
+    // معرفة الصفحة الحالية المفتوحة
+    var activePageEl = document.querySelector('.page:not(.hidden)');
+    var currentPage = activePageEl ? activePageEl.id.replace('page-', '') : 'home';
+
+    if (currentPage !== 'home') {
+        // إذا كان في أي تبويب آخر، ارجع للرئيسية مباشرة
+        navTo('home');
+        history.pushState({ page: 'home' }, '', '#home'); // إعادة تفعيل الفخ
+    } else {
+        // إذا كان في الرئيسية، اعرض رسالة تأكيد الخروج
+        history.pushState({ page: 'home' }, '', '#home'); // إعادة تفعيل الفخ حتى لا يغلق المتصفح أثناء الرسالة
+
+        Swal.fire({
+            title: 'الخروج من التطبيق',
+            text: 'هل أنت متأكد أنك تريد الخروج؟',
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonText: 'نعم، خروج',
+            cancelButtonText: 'إلغاء',
+            confirmButtonColor: '#d33',
+            cancelButtonColor: '#3085d6'
+        }).then(function(result) {
+            if (result.isConfirmed) {
+                isExiting = true;
+                history.go(-2); // الخروج الفعلي (تجاوز الفخين)
+            }
+        });
+    }
+});
+
+function navTo(page) {
     var pages = document.querySelectorAll('.page');
     for (var i = 0; i < pages.length; i++) pages[i].classList.add('hidden');
     var target = document.getElementById('page-' + page);
@@ -729,16 +769,13 @@ function navTo(page, fromHistory) {
     if (page === 'services') renderServices();
     if (page === 'orders') renderOrders();
     if (page === 'messages') renderMessages();
-    if (page === 'escrow') renderEscrow(); // تم الحفاظ على إضافتك
+    if (page === 'escrow') renderEscrow(); // إضافتك محفوظة
     if (page === 'admin') renderAdmin();
     if (page === 'cards') renderCardsPage();
     if (page === 'cart') renderCart();
     if (page === 'my-purchases') renderMyPurchases();
 
-    // ✅ الإضافة الجديدة: تسجيل الصفحة في سجل الهاتف
-    if (!fromHistory) {
-        history.pushState({ page: page }, '', '#' + page);
-    }
+    // ⚠️ تم حذف history.pushState من هنا تماماً لكي لا يدور المستخدم في حلقة مفرغة
 }
 
 
@@ -3152,15 +3189,3 @@ function releaseFunds(requestId) {
         }).catch(handleError);
     });
 }
-
-// ✅ الإضافة الجديدة: مستمع زر الرجوع في الهاتف
-history.replaceState({ page: 'home' }, '', '#home');
-
-window.addEventListener('popstate', function(event) {
-    if (event.state && event.state.page) {
-        navTo(event.state.page, true);
-    } else {
-        history.pushState({ page: 'home' }, '', '#home');
-        navTo('home', true);
-    }
-});
