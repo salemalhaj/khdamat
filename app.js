@@ -713,7 +713,7 @@ function showForgotEmail() {
 }
 
 // ================= 6. التنقل =================
-function navTo(page) {
+function navTo(page, fromHistory) {
     var pages = document.querySelectorAll('.page');
     for (var i = 0; i < pages.length; i++) pages[i].classList.add('hidden');
     var target = document.getElementById('page-' + page);
@@ -729,11 +729,16 @@ function navTo(page) {
     if (page === 'services') renderServices();
     if (page === 'orders') renderOrders();
     if (page === 'messages') renderMessages();
-    if (page === 'escrow') renderEscrow(); // تم إضافة هذا السطر
+    if (page === 'escrow') renderEscrow(); // تم الحفاظ على إضافتك
     if (page === 'admin') renderAdmin();
     if (page === 'cards') renderCardsPage();
     if (page === 'cart') renderCart();
     if (page === 'my-purchases') renderMyPurchases();
+
+    // ✅ الإضافة الجديدة: تسجيل الصفحة في سجل الهاتف
+    if (!fromHistory) {
+        history.pushState({ page: page }, '', '#' + page);
+    }
 }
 
 
@@ -3147,3 +3152,15 @@ function releaseFunds(requestId) {
         }).catch(handleError);
     });
 }
+
+// ✅ الإضافة الجديدة: مستمع زر الرجوع في الهاتف
+history.replaceState({ page: 'home' }, '', '#home');
+
+window.addEventListener('popstate', function(event) {
+    if (event.state && event.state.page) {
+        navTo(event.state.page, true);
+    } else {
+        history.pushState({ page: 'home' }, '', '#home');
+        navTo('home', true);
+    }
+});
