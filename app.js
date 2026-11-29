@@ -1598,27 +1598,67 @@ function loadChatMessages() {
         .then(function(res) {
             var box = document.getElementById('chat-messages');
             if (!box) return;
-            var html = '';
-            var lastDate = null;
             var messages = (res.data || []).filter(function(m) { return !m.is_deleted; });
 
-            var unreadIds = messages.filter(function(m) { return m.sender_id === currentChatUserId && !m.read_at; }).map(function(m) { return m.id; });
-            if (unreadIds.length > 0) {
-                _supabase.from('messages').update({ read_at: new Date().toISOString() }).in('id', unreadIds).then(function() {});
-            }
-
+            // ✅ 1. نجمع كل معرفات طلبات الدفع الموجودة في الرسائل
+            var reqIds = [];
             messages.forEach(function(m) {
-                var msgDate = new Date(m.created_at).toLocaleDateString('ar-EG');
-                if (msgDate !== lastDate) {
-                    html += '<div style="text-align:center; margin:15px 0;"><span class="chat-date-divider">' + msgDate + '</span></div>';
-                    lastDate = msgDate;
+                if (m.message_type === 'payment_request') {
+                    try {
+                        var data = JSON.parse(m.message);
+                        if (data.request_id) reqIds.push(data.request_id);
+                    } catch(e) {}
                 }
-                html += renderChatBubble(m, messages);
             });
 
-            box.innerHTML = html || '<p style="text-align:center; color:#999; font-size:12px;">لا توجد رسائل سابقة.</p>';
-            box.scrollTop = box.scrollHeight;
+            // ✅ 2. نجلب الحالات الحقيقية من قاعدة البيانات قبل رسم الشاشة
+            if (reqIds.length > 0) {
+                _supabase.from('payment_requests').select('id, status, payment_method').in('id', reqIds).then(function(prRes) {
+                    var prMap = {};
+                    if (prRes.data) prRes.data.forEach(function(pr) { prMap[pr.id] = pr; });
+                    
+                    messages.forEach(function(m) {
+                        if (m.message_type === 'payment_request') {
+                            try {
+                                var data = JSON.parse(m.message);
+                                if (data.request_id && prMap[data.request_id]) {
+                                    m.live_status = prMap[data.request_id].status;
+                                    m.live_method = prMap[data.request_id].payment_method;
+                                }
+                            } catch(e) {}
+                        }
+                    });
+                    renderChatMessagesHTML(messages, box); // نرسم بعد أن عرفنا الحالة
+                }).catch(function() {
+                    renderChatMessagesHTML(messages, box);
+                });
+            } else {
+                renderChatMessagesHTML(messages, box);
+            }
         });
+}
+
+// دالة مساعدة لرسم الرسائل (لازمة)
+function renderChatMessagesHTML(messages, box) {
+    var html = '';
+    var lastDate = null;
+    
+    var unreadIds = messages.filter(function(m) { return m.sender_id === currentChatUserId && !m.read_at; }).map(function(m) { return m.id; });
+    if (unreadIds.length > 0) {
+        _supabase.from('messages').update({ read_at: new Date().toISOString() }).in('id', unreadIds).then(function() {});
+    }
+
+    messages.forEach(function(m) {
+        var msgDate = new Date(m.created_at).toLocaleDateString('ar-EG');
+        if (msgDate !== lastDate) {
+            html += '<div style="text-align:center; margin:15px 0;"><span class="chat-date-divider">' + msgDate + '</span></div>';
+            lastDate = msgDate;
+        }
+        html += renderChatBubble(m, messages);
+    });
+
+    box.innerHTML = html || '<p style="text-align:center; color:#999; font-size:12px;">لا توجد رسائل سابقة.</p>';
+    box.scrollTop = box.scrollHeight;
 }
 
 function renderChatBubble(m, allMessages) {
@@ -1977,9 +2017,6 @@ function extendChatFromChat() {
 }
 
 // ✅ عرض السعر داخل المحادثة
-// متغير عام مؤقت لحفظ حالات الدفع ومنع الوميض
-if (!window._prCache) window._prCache = {};
-
 function renderPaymentRequestBubble(m) {
     var data = {};
     try { data = JSON.parse(m.message || '{}'); } catch(e) { data = {}; }
@@ -1990,23 +2027,10 @@ function renderPaymentRequestBubble(m) {
     var requestId = data.request_id || '';
 
     var isProvider = (m.sender_id === currentUser.id);
-    var liveStatus = data.status || 'pending';
-    var liveMethod = data.payment_method || '';
-
-    // ✅ قراءة الحالة من الذاكرة أولاً (لمنع الوميض)
-    if (requestId && window._prCache[requestId]) {
-        liveStatus = window._prCache[requestId].status;
-        liveMethod = window._prCache[requestId].method;
-    } else if (requestId) {
-        // جلب الحالة مرة واحدة فقط وحفظها
-        window._prCache[requestId] = { status: liveStatus, method: liveMethod };
-        _supabase.from('payment_requests').select('status, payment_method').eq('id', requestId).maybeSingle().then(function(res) {
-            if (res.data) {
-                window._prCache[requestId] = { status: res.data.status, method: res.data.payment_method };
-                updateBubbleUI(requestId, res.data.status, res.data.payment_method, isProvider);
-            }
-        });
-    }
+    
+    // ✅ نقرأ الحالة من m.live_status (التي جلبناها في loadChatMessages) بدون جلب جديد
+    var liveStatus = m.live_status || data.status || 'pending';
+    var liveMethod = m.live_method || data.payment_method || '';
 
     var badgeHtml = getBadgeHtml(liveStatus, liveMethod);
     var actionsHtml = getActionsHtml(liveStatus, liveMethod, isProvider, requestId);
@@ -2019,6 +2043,42 @@ function renderPaymentRequestBubble(m) {
         '<div style="margin-top:8px;" class="pr-status-badge">' + badgeHtml + '</div>' +
         '<div class="pr-actions-container">' + actionsHtml + '</div>' +
         '</div>';
+}
+
+// ✅ الدوال المساعدة (تأكد من وجودها في ملفك، وإذا لم تكن موجودة أضفها)
+function getBadgeHtml(status, method) {
+    if (status === 'pending') return '<span style="background:#f39c12; padding:4px 10px; border-radius:10px; font-size:11px;">⏳ ينتظر الدفع</span>';
+    if (status === 'paid') {
+        if (method === 'phone_transfer') return '<span style="background:#27ae60; padding:4px 10px; border-radius:10px; font-size:11px;">✅ تم الدفع</span>';
+        return '<span style="background:#f39c12; padding:4px 10px; border-radius:10px; font-size:11px;">🔒 محجوز لدى الإدارة</span>';
+    }
+    if (status === 'completed') return '<span style="background:#27ae60; padding:4px 10px; border-radius:10px; font-size:11px;">✅ تم تحرير المبلغ للمزود</span>';
+    if (status === 'rejected') return '<span style="background:#e74c3c; padding:4px 10px; border-radius:10px; font-size:11px;">❌ مرفوض</span>';
+    return '';
+}
+
+function getActionsHtml(status, method, isProvider, requestId) {
+    if (isProvider) return '';
+    if (status === 'pending') {
+        return '<div class="pr-actions">' +
+            '<button class="accept" onclick="payPaymentRequest(\'' + escJs(requestId) + '\')">💳 ' + t('pay_now') + '</button>' +
+            '<button class="reject" onclick="rejectPaymentRequest(\'' + escJs(requestId) + '\')">' + t('reject_offer') + '</button>' +
+            '</div>';
+    } else if (status === 'paid' && method !== 'phone_transfer') {
+        return '<div class="pr-actions" style="margin-top:10px;">' +
+            '<button class="accept" style="background:#27ae60;" onclick="releaseFunds(\'' + escJs(requestId) + '\')">🔓 موافق، حرر المبلغ للمزود</button>' +
+            '</div>';
+    }
+    return '';
+}
+
+function updateBubbleUI(requestId, status, method, isProvider) {
+    var bubble = document.querySelector('.payment-request-bubble[data-request-id="' + requestId + '"]');
+    if (!bubble) return;
+    var badge = bubble.querySelector('.pr-status-badge');
+    if (badge) badge.innerHTML = getBadgeHtml(status, method);
+    var actionsContainer = bubble.querySelector('.pr-actions-container');
+    if (actionsContainer) actionsContainer.innerHTML = getActionsHtml(status, method, isProvider, requestId);
 }
 
 // ✅ دوال مساعدة لبناء الحالة والأزرار (لا تحتاج لتعديلها)
