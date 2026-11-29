@@ -1600,7 +1600,7 @@ function loadChatMessages() {
             if (!box) return;
             var messages = (res.data || []).filter(function(m) { return !m.is_deleted; });
 
-            // ✅ 1. نجمع كل معرفات طلبات الدفع الموجودة في الرسائل
+            // ✅ نجمع معرفات طلبات الدفع
             var reqIds = [];
             messages.forEach(function(m) {
                 if (m.message_type === 'payment_request') {
@@ -1611,12 +1611,11 @@ function loadChatMessages() {
                 }
             });
 
-            // ✅ 2. نجلب الحالات الحقيقية من قاعدة البيانات قبل رسم الشاشة
+            // ✅ نجلب الحالة الحقيقية قبل الرسم
             if (reqIds.length > 0) {
                 _supabase.from('payment_requests').select('id, status, payment_method').in('id', reqIds).then(function(prRes) {
                     var prMap = {};
                     if (prRes.data) prRes.data.forEach(function(pr) { prMap[pr.id] = pr; });
-                    
                     messages.forEach(function(m) {
                         if (m.message_type === 'payment_request') {
                             try {
@@ -1628,7 +1627,7 @@ function loadChatMessages() {
                             } catch(e) {}
                         }
                     });
-                    renderChatMessagesHTML(messages, box); // نرسم بعد أن عرفنا الحالة
+                    renderChatMessagesHTML(messages, box);
                 }).catch(function() {
                     renderChatMessagesHTML(messages, box);
                 });
@@ -1638,7 +1637,6 @@ function loadChatMessages() {
         });
 }
 
-// دالة مساعدة لرسم الرسائل (لازمة)
 function renderChatMessagesHTML(messages, box) {
     var html = '';
     var lastDate = null;
@@ -2028,20 +2026,46 @@ function renderPaymentRequestBubble(m) {
 
     var isProvider = (m.sender_id === currentUser.id);
     
-    // ✅ نقرأ الحالة من m.live_status (التي جلبناها في loadChatMessages) بدون جلب جديد
+    // ✅ نقرأ الحالة الجاهزة التي جلبناها مسبقاً
     var liveStatus = m.live_status || data.status || 'pending';
     var liveMethod = m.live_method || data.payment_method || '';
 
-    var badgeHtml = getBadgeHtml(liveStatus, liveMethod);
-    var actionsHtml = getActionsHtml(liveStatus, liveMethod, isProvider, requestId);
+    var badgeHtml = '';
+    if (liveStatus === 'pending') {
+        badgeHtml = '<span style="background:#f39c12; padding:4px 10px; border-radius:10px; font-size:11px;">⏳ ينتظر الدفع</span>';
+    } else if (liveStatus === 'paid') {
+        if (liveMethod === 'phone_transfer') {
+            badgeHtml = '<span style="background:#27ae60; padding:4px 10px; border-radius:10px; font-size:11px;">✅ تم الدفع</span>';
+        } else {
+            badgeHtml = '<span style="background:#f39c12; padding:4px 10px; border-radius:10px; font-size:11px;">🔒 محجوز لدى الإدارة</span>';
+        }
+    } else if (liveStatus === 'completed') {
+        badgeHtml = '<span style="background:#27ae60; padding:4px 10px; border-radius:10px; font-size:11px;">✅ تم تحرير المبلغ للمزود</span>';
+    } else if (liveStatus === 'rejected') {
+        badgeHtml = '<span style="background:#e74c3c; padding:4px 10px; border-radius:10px; font-size:11px;">❌ مرفوض</span>';
+    }
 
-    return '<div class="payment-request-bubble" data-request-id="' + escHtml(requestId) + '">' +
+    var actionsHtml = '';
+    if (!isProvider) {
+        if (liveStatus === 'pending') {
+            actionsHtml = '<div class="pr-actions">' +
+                '<button class="accept" onclick="payPaymentRequest(\'' + escJs(requestId) + '\')">💳 ' + t('pay_now') + '</button>' +
+                '<button class="reject" onclick="rejectPaymentRequest(\'' + escJs(requestId) + '\')">' + t('reject_offer') + '</button>' +
+                '</div>';
+        } else if (liveStatus === 'paid' && liveMethod !== 'phone_transfer') {
+            actionsHtml = '<div class="pr-actions" style="margin-top:10px;">' +
+                '<button class="accept" style="background:#27ae60;" onclick="releaseFunds(\'' + escJs(requestId) + '\')">🔓 موافق، حرر المبلغ للمزود</button>' +
+                '</div>';
+        }
+    }
+
+    return '<div class="payment-request-bubble">' +
         '<div class="pr-title">💸 ' + t('request_payment_title') + '</div>' +
         '<div class="pr-amount">' + amount + ' ' + t('currency') + '</div>' +
         '<div class="pr-type">' + (type === 'deposit' ? t('deposit_payment') : t('full_payment')) + '</div>' +
         (note ? '<div class="pr-note">' + escHtml(note) + '</div>' : '') +
-        '<div style="margin-top:8px;" class="pr-status-badge">' + badgeHtml + '</div>' +
-        '<div class="pr-actions-container">' + actionsHtml + '</div>' +
+        '<div style="margin-top:8px;">' + badgeHtml + '</div>' +
+        actionsHtml +
         '</div>';
 }
 
