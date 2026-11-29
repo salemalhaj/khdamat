@@ -1483,6 +1483,8 @@ var currentChatUserName = null;
 var currentChatPermission = null;
 var chatInterval = null;
 var replyToMessage = null;
+var chatPaymentChannel = null;
+var chatPaymentChannel = null;
 
 function openChat(userId, userName, permission) {
     currentChatUserId = userId;
@@ -1499,6 +1501,19 @@ function openChat(userId, userName, permission) {
     } else {
         renderChatInterface();
     }
+
+    // ✅ الاستماع لتحديثات الدفع لكي تتغير الحالة فوراً للمزود بدون تحديث الصفحة
+    if (chatPaymentChannel) _supabase.removeChannel(chatPaymentChannel);
+    chatPaymentChannel = _supabase.channel('chat-payments-' + Date.now())
+        .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'payment_requests' }, function(payload) {
+            var reqId = payload.new.id;
+            if (!window._prCache) window._prCache = {};
+            window._prCache[reqId] = { status: payload.new.status, method: payload.new.payment_method };
+            
+            var isProv = (payload.new.provider_id === currentUser.id);
+            updateBubbleUI(reqId, payload.new.status, payload.new.payment_method, isProv);
+        })
+        .subscribe();
 }
 
 function renderChatInterface() {
@@ -1563,6 +1578,8 @@ function renderChatInterface() {
 
 function closeChat() {
     if (chatInterval) { clearInterval(chatInterval); chatInterval = null; }
+    if (chatPaymentChannel) { _supabase.removeChannel(chatPaymentChannel); chatPaymentChannel = null; }
+    
     var el = document.getElementById('chat-fullscreen');
     if (el) el.remove();
     currentChatUserId = null;
@@ -1960,6 +1977,9 @@ function extendChatFromChat() {
 }
 
 // ✅ عرض السعر داخل المحادثة
+// متغير عام مؤقت لحفظ حالات الدفع ومنع الوميض
+if (!window._prCache) window._prCache = {};
+
 function renderPaymentRequestBubble(m) {
     var data = {};
     try { data = JSON.parse(m.message || '{}'); } catch(e) { data = {}; }
@@ -1970,70 +1990,71 @@ function renderPaymentRequestBubble(m) {
     var requestId = data.request_id || '';
 
     var isProvider = (m.sender_id === currentUser.id);
-    var badgeId = 'pr-badge-' + m.id;
-    var actionsId = 'pr-actions-' + m.id;
+    var liveStatus = data.status || 'pending';
+    var liveMethod = data.payment_method || '';
 
-    // مبدئياً "جاري التحقق..." حتى تأتي البيانات الحقيقية من قاعدة البيانات
-    var initialBadge = '<span style="background:#f39c12; padding:4px 10px; border-radius:10px; font-size:11px;">⏳ جاري التحقق...</span>';
-    
-    if (requestId) {
-        // ✅ نجلب الحالة وطريقة الدفع معاً من قاعدة البيانات
+    // ✅ قراءة الحالة من الذاكرة أولاً (لمنع الوميض)
+    if (requestId && window._prCache[requestId]) {
+        liveStatus = window._prCache[requestId].status;
+        liveMethod = window._prCache[requestId].method;
+    } else if (requestId) {
+        // جلب الحالة مرة واحدة فقط وحفظها
+        window._prCache[requestId] = { status: liveStatus, method: liveMethod };
         _supabase.from('payment_requests').select('status, payment_method').eq('id', requestId).maybeSingle().then(function(res) {
             if (res.data) {
-                var liveStatus = res.data.status;
-                var liveMethod = res.data.payment_method;
-                var badgeEl = document.getElementById(badgeId);
-                var actionsEl = document.getElementById(actionsId);
-                
-                if (badgeEl) {
-                    if (liveStatus === 'pending') {
-                        badgeEl.innerHTML = '<span style="background:#f39c12; padding:4px 10px; border-radius:10px; font-size:11px;">⏳ ينتظر الدفع</span>';
-                    } else if (liveStatus === 'paid') {
-                        if (liveMethod === 'phone_transfer') {
-                            // ✅ الدفع بالهاتف: تظهر "تم الدفع" فوراً
-                            badgeEl.innerHTML = '<span style="background:#27ae60; padding:4px 10px; border-radius:10px; font-size:11px;">✅ تم الدفع</span>';
-                        } else {
-                            // 💳 الدفع بالمحفظة: تظهر "محجوز لدى الإدارة"
-                            badgeEl.innerHTML = '<span style="background:#f39c12; padding:4px 10px; border-radius:10px; font-size:11px;">🔒 محجوز لدى الإدارة</span>';
-                        }
-                    } else if (liveStatus === 'completed') {
-                        // بعد تحرير المبلغ (للمحفظة)
-                        badgeEl.innerHTML = '<span style="background:#27ae60; padding:4px 10px; border-radius:10px; font-size:11px;">✅ تم تحرير المبلغ للمزود</span>';
-                    } else if (liveStatus === 'rejected') {
-                        badgeEl.innerHTML = '<span style="background:#e74c3c; padding:4px 10px; border-radius:10px; font-size:11px;">❌ مرفوض</span>';
-                    }
-                }
-
-                // الأزرار (تظهر للعميل فقط)
-                if (actionsEl && !isProvider) {
-                    if (liveStatus === 'pending') {
-                        // ينتظر الدفع: يظهر زر الدفع والرفض
-                        actionsEl.innerHTML = '<div class="pr-actions">' +
-                            '<button class="accept" onclick="payPaymentRequest(\'' + escJs(requestId) + '\')">💳 ' + t('pay_now') + '</button>' +
-                            '<button class="reject" onclick="rejectPaymentRequest(\'' + escJs(requestId) + '\')">' + t('reject_offer') + '</button>' +
-                            '</div>';
-                    } else if (liveStatus === 'paid' && liveMethod !== 'phone_transfer') {
-                        // محجوز (بسبب المحفظة): يظهر زر التحرير
-                        actionsEl.innerHTML = '<div class="pr-actions" style="margin-top:10px;">' +
-                            '<button class="accept" style="background:#27ae60;" onclick="releaseFunds(\'' + escJs(requestId) + '\')">🔓 موافق، حرر المبلغ للمزود</button>' +
-                            '</div>';
-                    } else {
-                        // في حالة الهاتف (تم الدفع) أو الرفض: لا تظهر أزرار
-                        actionsEl.innerHTML = '';
-                    }
-                }
+                window._prCache[requestId] = { status: res.data.status, method: res.data.payment_method };
+                updateBubbleUI(requestId, res.data.status, res.data.payment_method, isProvider);
             }
         });
     }
 
-    return '<div class="payment-request-bubble">' +
+    var badgeHtml = getBadgeHtml(liveStatus, liveMethod);
+    var actionsHtml = getActionsHtml(liveStatus, liveMethod, isProvider, requestId);
+
+    return '<div class="payment-request-bubble" data-request-id="' + escHtml(requestId) + '">' +
         '<div class="pr-title">💸 ' + t('request_payment_title') + '</div>' +
         '<div class="pr-amount">' + amount + ' ' + t('currency') + '</div>' +
         '<div class="pr-type">' + (type === 'deposit' ? t('deposit_payment') : t('full_payment')) + '</div>' +
         (note ? '<div class="pr-note">' + escHtml(note) + '</div>' : '') +
-        '<div style="margin-top:8px;" id="' + badgeId + '">' + initialBadge + '</div>' +
-        '<div id="' + actionsId + '"></div>' +
+        '<div style="margin-top:8px;" class="pr-status-badge">' + badgeHtml + '</div>' +
+        '<div class="pr-actions-container">' + actionsHtml + '</div>' +
         '</div>';
+}
+
+// ✅ دوال مساعدة لبناء الحالة والأزرار (لا تحتاج لتعديلها)
+function getBadgeHtml(status, method) {
+    if (status === 'pending') return '<span style="background:#f39c12; padding:4px 10px; border-radius:10px; font-size:11px;">⏳ ينتظر الدفع</span>';
+    if (status === 'paid') {
+        if (method === 'phone_transfer') return '<span style="background:#27ae60; padding:4px 10px; border-radius:10px; font-size:11px;">✅ تم الدفع</span>';
+        return '<span style="background:#f39c12; padding:4px 10px; border-radius:10px; font-size:11px;">🔒 محجوز لدى الإدارة</span>';
+    }
+    if (status === 'completed') return '<span style="background:#27ae60; padding:4px 10px; border-radius:10px; font-size:11px;">✅ تم تحرير المبلغ للمزود</span>';
+    if (status === 'rejected') return '<span style="background:#e74c3c; padding:4px 10px; border-radius:10px; font-size:11px;">❌ مرفوض</span>';
+    return '';
+}
+
+function getActionsHtml(status, method, isProvider, requestId) {
+    if (isProvider) return '';
+    if (status === 'pending') {
+        return '<div class="pr-actions">' +
+            '<button class="accept" onclick="payPaymentRequest(\'' + escJs(requestId) + '\')">💳 ' + t('pay_now') + '</button>' +
+            '<button class="reject" onclick="rejectPaymentRequest(\'' + escJs(requestId) + '\')">' + t('reject_offer') + '</button>' +
+            '</div>';
+    } else if (status === 'paid' && method !== 'phone_transfer') {
+        return '<div class="pr-actions" style="margin-top:10px;">' +
+            '<button class="accept" style="background:#27ae60;" onclick="releaseFunds(\'' + escJs(requestId) + '\')">🔓 موافق، حرر المبلغ للمزود</button>' +
+            '</div>';
+    }
+    return '';
+}
+
+function updateBubbleUI(requestId, status, method, isProvider) {
+    var bubble = document.querySelector('.payment-request-bubble[data-request-id="' + requestId + '"]');
+    if (!bubble) return;
+    var badge = bubble.querySelector('.pr-status-badge');
+    if (badge) badge.innerHTML = getBadgeHtml(status, method);
+    var actionsContainer = bubble.querySelector('.pr-actions-container');
+    if (actionsContainer) actionsContainer.innerHTML = getActionsHtml(status, method, isProvider, requestId);
 }
 
 // ✅ دفع عرض السعر
@@ -2068,14 +2089,12 @@ function payFromWallet(requestId) {
 }
 
 function payViaPhone(requestId) {
-    // جلب طلب الدفع أولاً
     _supabase.from('payment_requests').select('*').eq('id', requestId).maybeSingle().then(function(r) {
         if (!r.data) return Swal.fire('خطأ', 'الطلب غير موجود', 'error');
         
         var providerId = r.data.provider_id;
         var amount = r.data.amount;
 
-        // جلب بيانات المزود بشكل منفصل
         _supabase.from('profiles').select('full_name, phone').eq('id', providerId).maybeSingle().then(function(pRes) {
             if (!pRes.data) return Swal.fire('خطأ', 'تعذر جلب بيانات المزود', 'error');
             
@@ -2112,7 +2131,6 @@ function payViaPhone(requestId) {
                     if (up.error) return Swal.fire('خطأ', up.error.message, 'error');
                     var url = _supabase.storage.from('payment-receipts').getPublicUrl(fileName).data.publicUrl;
                     
-                    // تحديث الحالة إلى paid لكي تظهر "تم الدفع" في المحادثة
                     _supabase.from('payment_requests').update({ 
                         status: 'paid', 
                         payment_method: 'phone_transfer', 
@@ -2120,7 +2138,13 @@ function payViaPhone(requestId) {
                     }).eq('id', requestId).then(function(res2) {
                         if (res2.error) return Swal.fire('خطأ', res2.error.message, 'error');
                         
-                        // إرسال الإثبات في المحادثة
+                        // ✅ 1. حفظ الحالة في الذاكرة المؤقتة لتثبيتها
+                        if (!window._prCache) window._prCache = {};
+                        window._prCache[requestId] = { status: 'paid', method: 'phone_transfer' };
+                        
+                        // ✅ 2. تحديث الفقاعة فوراً بدون وميض
+                        updateBubbleUI(requestId, 'paid', 'phone_transfer', false);
+
                         var chatMsg = 'إثبات تحويل مبلغ ' + amount + ' د.ل (الدفع عبر الهاتف):\n[RECEIPT]' + url;
                         _supabase.from('messages').insert([{ 
                             sender_id: currentUser.id, 
@@ -2129,7 +2153,6 @@ function payViaPhone(requestId) {
                         }]).then(function() {
                             Swal.fire('✅ تم', 'تم توثيق الدفع بنجاح.', 'success');
                             
-                            // تحديث الواجهات لكي تظهر الحالة الجديدة "تم الدفع" فوراً
                             if (typeof loadPaymentRequests === 'function') loadPaymentRequests();
                             if (typeof renderOrders === 'function') renderOrders();
                             if (typeof loadChatMessages === 'function') loadChatMessages(); 
