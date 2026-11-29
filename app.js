@@ -1619,6 +1619,7 @@ function renderChatBubble(m, allMessages) {
     }
 
     var content = '';
+    
     if (m.message_type === 'image' && m.media_url) {
         content = '<img src="' + escHtml(m.media_url) + '" class="chat-image" onclick="window.open(this.src)" alt="">' + (m.message ? '<div style="margin-top:6px;">' + escHtml(m.message) + '</div>' : '');
     } else if (m.message_type === 'audio' && m.media_url) {
@@ -1627,6 +1628,16 @@ function renderChatBubble(m, allMessages) {
         content = '<a href="' + escHtml(m.media_url) + '" target="_blank" style="color:inherit; text-decoration:none; display:flex; align-items:center; gap:8px;"><i class="fa-solid fa-file-pdf" style="font-size:24px;"></i><span style="text-decoration:underline;">' + escHtml(m.message || 'ملف PDF') + '</span></a>';
     } else if (m.message_type === 'payment_request') {
         content = renderPaymentRequestBubble(m);
+    
+    // --- الإضافة الجديدة: عرض إثبات الدفع (الصورة) ---
+    } else if (m.message && m.message.includes('[RECEIPT]')) {
+        var parts = m.message.split('[RECEIPT]');
+        var text = parts[0].trim();
+        var url = parts[1].trim();
+        content = '<div>' + escHtml(text) + '</div>' +
+                  '<img src="' + url + '" class="chat-image" onclick="window.open(this.src)" alt="إثبات تحويل" style="margin-top:8px;">';
+    // ------------------------------------------------
+    
     } else {
         content = escHtml(m.message || '');
         if (m.is_edited) content += ' <small style="opacity:0.6; font-size:10px;">(معدّلة)</small>';
@@ -2072,11 +2083,26 @@ function payViaPhone(requestId) {
                     if (up.error) return Swal.fire('خطأ', up.error.message, 'error');
                     var url = _supabase.storage.from('payment-receipts').getPublicUrl(fileName).data.publicUrl;
                     
-                    _supabase.rpc('mark_payment_paid_via_transfer', { p_request_id: requestId, p_receipt_url: url }).then(function(res2) {
+                    // --- التعديل: إغلاق الطلب مباشرة وإرسال الصورة للمحادثة (بدون أمانات) ---
+                    _supabase.from('payment_requests').update({ 
+                        status: 'completed', 
+                        payment_method: 'phone_transfer', 
+                        receipt_url: url 
+                    }).eq('id', requestId).then(function(res2) {
                         if (res2.error) return Swal.fire('خطأ', res2.error.message, 'error');
-                        Swal.fire('✅ تم', 'تم إرسال إشعار التحويل. في انتظار تأكيد المزود.', 'success');
-                        loadChatMessages();
+                        
+                        var chatMsg = 'إثبات تحويل مبلغ ' + amount + ' د.ل (الدفع عبر الهاتف):\n[RECEIPT]' + url;
+                        _supabase.from('messages').insert([{ 
+                            sender_id: currentUser.id, 
+                            receiver_id: providerId, 
+                            message: chatMsg 
+                        }]).then(function() {
+                            Swal.fire('✅ تم', 'تم توثيق الدفع وإغلاق الطلب بنجاح.', 'success');
+                            if (typeof loadPaymentRequests === 'function') loadPaymentRequests();
+                            if (typeof renderOrders === 'function') renderOrders();
+                        });
                     });
+                    // -------------------------------------------------------------------------
                 }).catch(handleError);
             });
         });
