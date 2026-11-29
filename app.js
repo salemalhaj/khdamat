@@ -1968,33 +1968,62 @@ function renderPaymentRequestBubble(m) {
     var type = data.type || 'full';
     var note = data.note || '';
     var requestId = data.request_id || '';
-    var status = data.status || 'pending';
-    var isReleased = data.is_released || false;
 
-    var statusBadge = '';
-    if (status === 'paid' && !isReleased) statusBadge = '<span style="background:#f39c12; padding:4px 10px; border-radius:10px; font-size:11px;">🔒 محجوز لدى الإدارة</span>';
-    else if (status === 'paid' && isReleased) statusBadge = '<span style="background:#27ae60; padding:4px 10px; border-radius:10px; font-size:11px;">✅ تم تحرير المبلغ للمزود</span>';
-    else if (status === 'rejected') statusBadge = '<span style="background:#e74c3c; padding:4px 10px; border-radius:10px; font-size:11px;">❌ مرفوض</span>';
-    else statusBadge = '<span style="background:#f39c12; padding:4px 10px; border-radius:10px; font-size:11px;">⏳ ينتظر الدفع</span>';
-
-    var actionsHtml = '';
-    
-    // المزود هو من يرسل الرسالة (sender_id). 
-    // إذا كان المستخدم الحالي هو المرسل، فهذا يعني أنه المزود ولن تظهر له أزرار.
     var isProvider = (m.sender_id === currentUser.id);
+    var badgeId = 'pr-badge-' + m.id;
+    var actionsId = 'pr-actions-' + m.id;
 
-    if (!isProvider) {
-        // هذا الجزء يظهر للعميل فقط (الذي استلم الرسالة)
-        if (status === 'pending') {
-            actionsHtml = '<div class="pr-actions">' +
-                '<button class="accept" onclick="payPaymentRequest(\'' + escJs(requestId) + '\')">💳 ' + t('pay_now') + '</button>' +
-                '<button class="reject" onclick="rejectPaymentRequest(\'' + escJs(requestId) + '\')">' + t('reject_offer') + '</button>' +
-                '</div>';
-        } else if (status === 'paid' && !isReleased) {
-            actionsHtml = '<div class="pr-actions" style="margin-top:10px;">' +
-                '<button class="accept" style="background:#27ae60;" onclick="releaseFunds(\'' + escJs(requestId) + '\')">🔓 موافق، حرر المبلغ للمزود</button>' +
-                '</div>';
-        }
+    // مبدئياً "جاري التحقق..." حتى تأتي البيانات الحقيقية من قاعدة البيانات
+    var initialBadge = '<span style="background:#f39c12; padding:4px 10px; border-radius:10px; font-size:11px;">⏳ جاري التحقق...</span>';
+    
+    if (requestId) {
+        // ✅ نجلب الحالة وطريقة الدفع معاً من قاعدة البيانات
+        _supabase.from('payment_requests').select('status, payment_method').eq('id', requestId).maybeSingle().then(function(res) {
+            if (res.data) {
+                var liveStatus = res.data.status;
+                var liveMethod = res.data.payment_method;
+                var badgeEl = document.getElementById(badgeId);
+                var actionsEl = document.getElementById(actionsId);
+                
+                if (badgeEl) {
+                    if (liveStatus === 'pending') {
+                        badgeEl.innerHTML = '<span style="background:#f39c12; padding:4px 10px; border-radius:10px; font-size:11px;">⏳ ينتظر الدفع</span>';
+                    } else if (liveStatus === 'paid') {
+                        if (liveMethod === 'phone_transfer') {
+                            // ✅ الدفع بالهاتف: تظهر "تم الدفع" فوراً
+                            badgeEl.innerHTML = '<span style="background:#27ae60; padding:4px 10px; border-radius:10px; font-size:11px;">✅ تم الدفع</span>';
+                        } else {
+                            // 💳 الدفع بالمحفظة: تظهر "محجوز لدى الإدارة"
+                            badgeEl.innerHTML = '<span style="background:#f39c12; padding:4px 10px; border-radius:10px; font-size:11px;">🔒 محجوز لدى الإدارة</span>';
+                        }
+                    } else if (liveStatus === 'completed') {
+                        // بعد تحرير المبلغ (للمحفظة)
+                        badgeEl.innerHTML = '<span style="background:#27ae60; padding:4px 10px; border-radius:10px; font-size:11px;">✅ تم تحرير المبلغ للمزود</span>';
+                    } else if (liveStatus === 'rejected') {
+                        badgeEl.innerHTML = '<span style="background:#e74c3c; padding:4px 10px; border-radius:10px; font-size:11px;">❌ مرفوض</span>';
+                    }
+                }
+
+                // الأزرار (تظهر للعميل فقط)
+                if (actionsEl && !isProvider) {
+                    if (liveStatus === 'pending') {
+                        // ينتظر الدفع: يظهر زر الدفع والرفض
+                        actionsEl.innerHTML = '<div class="pr-actions">' +
+                            '<button class="accept" onclick="payPaymentRequest(\'' + escJs(requestId) + '\')">💳 ' + t('pay_now') + '</button>' +
+                            '<button class="reject" onclick="rejectPaymentRequest(\'' + escJs(requestId) + '\')">' + t('reject_offer') + '</button>' +
+                            '</div>';
+                    } else if (liveStatus === 'paid' && liveMethod !== 'phone_transfer') {
+                        // محجوز (بسبب المحفظة): يظهر زر التحرير
+                        actionsEl.innerHTML = '<div class="pr-actions" style="margin-top:10px;">' +
+                            '<button class="accept" style="background:#27ae60;" onclick="releaseFunds(\'' + escJs(requestId) + '\')">🔓 موافق، حرر المبلغ للمزود</button>' +
+                            '</div>';
+                    } else {
+                        // في حالة الهاتف (تم الدفع) أو الرفض: لا تظهر أزرار
+                        actionsEl.innerHTML = '';
+                    }
+                }
+            }
+        });
     }
 
     return '<div class="payment-request-bubble">' +
@@ -2002,8 +2031,8 @@ function renderPaymentRequestBubble(m) {
         '<div class="pr-amount">' + amount + ' ' + t('currency') + '</div>' +
         '<div class="pr-type">' + (type === 'deposit' ? t('deposit_payment') : t('full_payment')) + '</div>' +
         (note ? '<div class="pr-note">' + escHtml(note) + '</div>' : '') +
-        '<div style="margin-top:8px;">' + statusBadge + '</div>' +
-        actionsHtml +
+        '<div style="margin-top:8px;" id="' + badgeId + '">' + initialBadge + '</div>' +
+        '<div id="' + actionsId + '"></div>' +
         '</div>';
 }
 
