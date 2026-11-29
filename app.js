@@ -2083,26 +2083,29 @@ function payViaPhone(requestId) {
                     if (up.error) return Swal.fire('خطأ', up.error.message, 'error');
                     var url = _supabase.storage.from('payment-receipts').getPublicUrl(fileName).data.publicUrl;
                     
-                    // --- التعديل: إغلاق الطلب مباشرة وإرسال الصورة للمحادثة (بدون أمانات) ---
+                    // تحديث الحالة إلى paid لكي تظهر "تم الدفع" في المحادثة
                     _supabase.from('payment_requests').update({ 
-                        status: 'completed', 
+                        status: 'paid', 
                         payment_method: 'phone_transfer', 
                         receipt_url: url 
                     }).eq('id', requestId).then(function(res2) {
                         if (res2.error) return Swal.fire('خطأ', res2.error.message, 'error');
                         
+                        // إرسال الإثبات في المحادثة
                         var chatMsg = 'إثبات تحويل مبلغ ' + amount + ' د.ل (الدفع عبر الهاتف):\n[RECEIPT]' + url;
                         _supabase.from('messages').insert([{ 
                             sender_id: currentUser.id, 
                             receiver_id: providerId, 
                             message: chatMsg 
                         }]).then(function() {
-                            Swal.fire('✅ تم', 'تم توثيق الدفع وإغلاق الطلب بنجاح.', 'success');
+                            Swal.fire('✅ تم', 'تم توثيق الدفع بنجاح.', 'success');
+                            
+                            // تحديث الواجهات لكي تظهر الحالة الجديدة "تم الدفع" فوراً
                             if (typeof loadPaymentRequests === 'function') loadPaymentRequests();
                             if (typeof renderOrders === 'function') renderOrders();
+                            if (typeof loadChatMessages === 'function') loadChatMessages(); 
                         });
                     });
-                    // -------------------------------------------------------------------------
                 }).catch(handleError);
             });
         });
