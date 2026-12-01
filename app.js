@@ -1,214 +1,4 @@
-// ============================================================
-// app.js — الجزء 1 من 8
-// ============================================================
 
-var _supabase = supabase.createClient('https://ggaxlmhzdeczhgyjwyct.supabase.co', 'sb_publishable_Dy1TLIvbtiEEJM89KY9JzQ_eip7fCUI');
-var currentLang = localStorage.getItem('lang') || 'ar';
-var currentUser = null, userProfile = null, platformSettings = {};
-
-var translations = {
-    ar: {
-        app_name: "منصة خدمات", app_name_short: "خدمات", login_title: "سجل دخولك",
-        email: "البريد الإلكتروني", password: "كلمة المرور", login_btn: "دخول",
-        create_acc: "أنشئ حساباً جديداً", signup_title: "حساب جديد", full_name: "الاسم الكامل",
-        phone: "رقم الهاتف", role_user: "صاحب عمل", role_provider: "مزود خدمة",
-        signup_btn: "تسجيل", have_acc: "لديك حساب؟ سجل الدخول", nav_home: "الرئيسية",
-        nav_services: "الخدمات", nav_wallet: "المحفظة", nav_orders: "طلباتي",
-        nav_my_services: "خدماتي", nav_messages: "الرسائل", nav_admin: "الإدارة",
-        nav_store: "المتجر", nav_cart: "السلة", nav_purchases: "مشترياتي",
-        welcome: "مرحباً، ", balance_title: "رصيد محفظتك", currency: "د.ل",
-        deposit: "شحن", request_service: "طلب خدمة", add_service: "أضف خدمتك",
-        admin_panel_btn: "لوحة الإدارة", tab_card: "بطاقة شحن", tab_bank: "تحويل بنكي",
-        tab_withdraw: "سحب", tab_transfer: "تحويل", card_code: "أدخل كود البطاقة",
-        confirm: "تأكيد", bank: "المصرف", name: "الاسم", account: "الحساب",
-        branch: "الفرع", iban: "رقم الحساب الدولي (IBAN)", acc_num: "رقم الحساب",
-        send: "إرسال", transfer_note: "حول فوراً عبر رقم هاتف المستخدم.",
-        search: "بحث", transfer_now: "تحويل الآن", services_title: "الخدمات",
-        new_service: "خدمة جديدة", status: "الحالة", approved: "معتمدة",
-        pending: "قيد المراجعة", rejected: "مرفوضة", no_services: "لا يوجد خدمات.",
-        no_services_avail: "لا يوجد خدمات متاحة.", request: "طلب",
-        add_service_title: "إضافة خدمة", price: "السعر", desc: "الوصف",
-        cancel: "إلغاء", orders_title: "طلباتي", no_orders: "لا يوجد طلبات.",
-        admin_title: "الإدارة", users: "المستخدمون", total_money: "إجمالي الأموال",
-        my_balance: "رصيد محفظتي", withdrawals: "سحب", transfers: "تحويلات",
-        cards: "بطاقات", approve: "موافقة", reject: "رفض", view_receipt: "عرض الإيصال",
-        generate: "توليد", card_value: "قيمة البطاقة", count: "العدد",
-        alert: "تنبيه", error: "خطأ", success: "تم", fill_fields: "ملء جميع الحقول",
-        login_failed: "فشل الدخول", invalid_creds: "البريد غير مؤكد أو كلمة المرور خاطئة",
-        profile_not_found: "الملف الشخصي غير موجود", creating: "جاري الإنشاء...",
-        created_login: "تم إنشاء الحساب! يرجى تفقد بريدك الإلكتروني لتأكيد الحساب، ثم قم بتسجيل الدخول.",
-        verifying: "جاري التحقق...", sending: "جاري الإرسال...", uploading: "جاري الرفع...",
-        request_sent: "تم إرسال الطلب", upload_failed: "فشل رفع الملف",
-        number_not_found: "رقم غير موجود", transferring: "جاري التحويل...",
-        transfer_success: "تم التحويل بنجاح", insufficient_balance: "رصيد غير كافٍ",
-        top_up: "اشحن محفظتك", confirm_order: "تأكيد",
-        deduct_for: "خصم {amount} لطلب {title}؟", yes: "نعم",
-        ordering: "جاري الطلب...", order_success: "تم الطلب بنجاح",
-        loading: "جاري التحميل...", generating: "جاري التوليد...", generated: "تم التوليد",
-        reject_reason: "سبب الرفض", rejected_msg: "تم الرفض", approved_msg: "تمت الموافقة",
-        bal_insufficient: "الرصيد غير كافٍ", added_msg: "تمت الإضافة",
-        profile: "الملف الشخصي", role: "الدور", role_admin: "مدير",
-        role_provider: "مزود", role_user: "مستخدم", close: "إغلاق",
-        card_redeemed: "تم شحن البطاقة بنجاح!",
-        card_error: "البطاقة غير صالحة أو مستخدمة", date_joined: "تاريخ الانضمام",
-        reject_transfer: "رفض التحويل",
-        logout_confirm: "هل أنت متأكد من تسجيل الخروج؟", yes_logout: "نعم، سجّل الخروج",
-        today: "اليوم", yesterday: "أمس",
-        time_ago_seconds: "منذ لحظات", time_ago_minute: "منذ دقيقة",
-        time_ago_minutes: "منذ {n} دقائق", time_ago_hour: "منذ ساعة",
-        time_ago_hours: "منذ {n} ساعات", time_ago_day: "منذ يوم",
-        time_ago_days: "منذ {n} أيام", time_ago_week: "منذ أسبوع",
-        time_ago_weeks: "منذ {n} أسابيع", time_ago_month: "منذ شهر",
-        time_ago_months: "منذ {n} أشهر",
-        chat_expires_in: "متبقي", chat_expired: "انتهت مدة المحادثة",
-        extend_chat: "تمديد المحادثة",
-        tab_requests: "📋 الطلبات", tab_transactions: "📜 سجل المعاملات",
-        pending_offers: "عروض تنتظر ردك",
-        send_payment_request: "💸 إرسال طلب دفع", request_payment_title: "إرسال طلب دفع",
-        full_payment: "كامل المبلغ", deposit_payment: "عربون (دفعة مقدمة)",
-        pay_now: "ادفع الآن", reject_offer: "رفض",
-        type_message: "اكتب رسالتك...", record_voice: "تسجيل صوتي",
-        attach_image: "صورة", attach_file: "ملف PDF", emoji: "إيموجي",
-        recording: "جاري التسجيل... اضغط للإرسال",
-        
-        // --- الكلمات الجديدة التي حلت مشكلة الصور ---
-        amount: "المبلغ",
-        bank_name: "اسم المصرف",
-        withdraw_note: "ملاحظة: سيتم خصم المبلغ من رصيدك حتى تتم الموافقة على الطلب.",
-        transfer_amt: "مبلغ التحويل",
-        send_review: "إرسال للمراجعة",
-        cancel_request: "إلغاء الطلب"
-    },
-    en: {
-        app_name: "Khdamat", app_name_short: "Khdamat", login_title: "Login",
-        email: "Email", password: "Password", login_btn: "Login",
-        create_acc: "Create Account", signup_title: "New Account", full_name: "Full Name",
-        phone: "Phone", role_user: "Client", role_provider: "Provider",
-        signup_btn: "Sign Up", have_acc: "Have an account? Login", nav_home: "Home",
-        nav_services: "Services", nav_wallet: "Wallet", nav_orders: "Orders",
-        nav_my_services: "My Services", nav_messages: "Messages", nav_admin: "Admin",
-        nav_store: "Store", nav_cart: "Cart", nav_purchases: "My Purchases",
-        welcome: "Welcome, ", balance_title: "Wallet Balance", currency: "LYD",
-        deposit: "Deposit", request_service: "Request Service", add_service: "Add your service",
-        admin_panel_btn: "Admin Panel", tab_card: "Recharge Card", tab_bank: "Bank Transfer",
-        tab_withdraw: "Withdraw", tab_transfer: "Transfer", card_code: "Enter card code",
-        confirm: "Confirm", bank: "Bank", name: "Name", account: "Account",
-        branch: "Branch", iban: "IBAN", acc_num: "Account Number", send: "Send",
-        transfer_note: "Transfer via phone number.", search: "Search", transfer_now: "Transfer Now",
-        services_title: "Services", new_service: "New Service",
-        status: "Status", approved: "Approved", pending: "Pending", rejected: "Rejected",
-        no_services: "No services found.", no_services_avail: "No services available.",
-        request: "Request", add_service_title: "Add Service", price: "Price", desc: "Description",
-        cancel: "Cancel", orders_title: "My Orders", no_orders: "No orders found.",
-        admin_title: "Admin Panel", users: "Users", total_money: "Total Money",
-        my_balance: "My Balance", withdrawals: "Withdrawals", transfers: "Transfers",
-        cards: "Cards", approve: "Approve", reject: "Reject", view_receipt: "View Receipt",
-        generate: "Generate", card_value: "Card Value", count: "Count",
-        alert: "Alert", error: "Error", success: "Done", fill_fields: "Please fill all fields",
-        login_failed: "Login Failed", invalid_creds: "Email not confirmed or wrong password",
-        profile_not_found: "Profile not found", creating: "Creating...",
-        created_login: "Account created! Please check your email to confirm, then login.",
-        verifying: "Verifying...", sending: "Sending...", uploading: "Uploading...",
-        request_sent: "Request sent", upload_failed: "Upload failed",
-        number_not_found: "Number not found", transferring: "Transferring...",
-        transfer_success: "Transferred!", insufficient_balance: "Insufficient balance",
-        top_up: "Top up your wallet", confirm_order: "Confirm",
-        deduct_for: "Deduct {amount} for {title}?", yes: "Yes",
-        ordering: "Ordering...", order_success: "Order successful",
-        loading: "Loading...", generating: "Generating...", generated: "Generated!",
-        reject_reason: "Rejection reason", rejected_msg: "Rejected", approved_msg: "Approved",
-        bal_insufficient: "Insufficient balance", added_msg: "Added!",
-        profile: "Profile", role: "Role", role_admin: "Admin",
-        role_provider: "Provider", role_user: "User", close: "Close",
-        card_redeemed: "Card redeemed!",
-        card_error: "Invalid or used card", date_joined: "Joined Date",
-        reject_transfer: "Reject Transfer",
-        logout_confirm: "Are you sure you want to logout?", yes_logout: "Yes, logout",
-        today: "Today", yesterday: "Yesterday",
-        time_ago_seconds: "Just now", time_ago_minute: "A minute ago",
-        time_ago_minutes: "{n} minutes ago", time_ago_hour: "An hour ago",
-        time_ago_hours: "{n} hours ago", time_ago_day: "A day ago",
-        time_ago_days: "{n} days ago", time_ago_week: "A week ago",
-        time_ago_weeks: "{n} weeks ago", time_ago_month: "A month ago",
-        time_ago_months: "{n} months ago",
-        chat_expires_in: "Remaining", chat_expired: "Chat expired",
-        extend_chat: "Extend chat",
-        tab_requests: "📋 Requests", tab_transactions: "📜 Transactions",
-        pending_offers: "Offers awaiting reply",
-        send_payment_request: "💸 Send Payment Request", request_payment_title: "Send Payment Request",
-        full_payment: "Full amount", deposit_payment: "Deposit (advance)",
-        pay_now: "Pay Now", reject_offer: "Reject",
-        type_message: "Type your message...", record_voice: "Voice",
-        attach_image: "Image", attach_file: "PDF", emoji: "Emoji",
-        recording: "Recording... tap to send",
-
-        // --- الكلمات الجديدة ---
-        amount: "Amount",
-        bank_name: "Bank Name",
-        withdraw_note: "Note: The amount will be deducted from your balance until the request is approved.",
-        transfer_amt: "Transfer Amount",
-        send_review: "Send for Review",
-        cancel_request: "Cancel Request"
-    }
-};
-
-function t(key) { return (translations[currentLang] && translations[currentLang][key]) || translations.ar[key] || key; }
-function tr(key, vars) { var s = t(key); if (vars) Object.keys(vars).forEach(function(k) { s = s.replace('{' + k + '}', vars[k]); }); return s; }
-
-
-// ============================================================
-// app.js — الجزء 2 من 8: الدوال المساعدة
-// ============================================================
-
-function escHtml(v) {
-    return String(v == null ? '' : v).replace(/[&<>"']/g, function(c) {
-        return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c];
-    });
-}
-function escJs(s) {
-    return String(s == null ? '' : s).replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\r/g, '\\r').replace(/\n/g, '\\n').replace(/</g, '\\x3c');
-}
-function escAttr(s) { return escHtml(escJs(s)); }
-
-function handleError(err) {
-    console.error('[app]', err);
-    if (Swal.isVisible()) Swal.close();
-    Swal.fire(t('error'), (err && err.message) ? err.message : t('error'), 'error');
-}
-
-function parseBankDetails(str) {
-    var parts = String(str || '').split(' | ');
-    return {
-        full_name: parts[0] || '-',
-        bank_name: parts[1] || '-',
-        branch: parts[2] || '-',
-        account_number: parts[3] || '-',
-        iban: parts[4] || '-'
-    };
-}
-
-// ✅ حساب الوقت النسبي بالفصحى
-function getRelativeTime(date) {
-    if (!date) return '';
-    var d = (date instanceof Date) ? date : new Date(date);
-    var diff = Math.floor((Date.now() - d.getTime()) / 1000);
-    if (diff < 60) return t('time_ago_seconds');
-    var mins = Math.floor(diff / 60);
-    if (mins === 1) return t('time_ago_minute');
-    if (mins < 60) return tr('time_ago_minutes', { n: mins });
-    var hours = Math.floor(mins / 60);
-    if (hours === 1) return t('time_ago_hour');
-    if (hours < 24) return tr('time_ago_hours', { n: hours });
-    var days = Math.floor(hours / 24);
-    if (days === 1) return t('time_ago_day');
-    if (days < 7) return tr('time_ago_days', { n: days });
-    var weeks = Math.floor(days / 7);
-    if (weeks === 1) return t('time_ago_week');
-    if (weeks < 4) return tr('time_ago_weeks', { n: weeks });
-    var months = Math.floor(days / 30);
-    if (months === 1) return t('time_ago_month');
-    return tr('time_ago_months', { n: months });
-}
 
 // ✅ عدّاد حي يتحدث كل دقيقة
 var _liveTimersInterval = null;
@@ -312,29 +102,44 @@ function toggleTheme() {
 // ✅ بصمة الجهاز
 async function getDeviceFingerprint() {
     try {
+        // 1. UUID (متغير بين المتصفح والاختصار — لا نستخدمه للفحص)
+        var savedUuid = localStorage.getItem('khdamat_device_uuid');
+        if (!savedUuid) {
+            savedUuid = 'dev_' + Math.random().toString(36).substring(2, 15) + '_' + Date.now().toString(36);
+            localStorage.setItem('khdamat_device_uuid', savedUuid);
+        }
+
+        // 2. HardwareHash (ثابت في كل البيئات — هو الذي سيُفحص)
+        var canvas = document.createElement('canvas');
+        var ctx = canvas.getContext('2d');
+        ctx.textBaseline = "top";
+        ctx.font = "14px 'Arial'";
+        ctx.fillStyle = "#f60";
+        ctx.fillRect(125, 1, 62, 20);
+        ctx.fillStyle = "#069";
+        ctx.fillText("Khdamat_Security_2026", 2, 15);
+        
         var parts = [
-            navigator.userAgent || '',
-            navigator.language || '',
             navigator.platform || '',
-            (screen.width || 0) + 'x' + (screen.height || 0),
-            screen.colorDepth || '',
-            (new Date()).getTimezoneOffset(),
-            (Intl.DateTimeFormat().resolvedOptions().timeZone) || '',
             navigator.hardwareConcurrency || '',
             navigator.deviceMemory || '',
-            navigator.maxTouchPoints || 0
+            navigator.maxTouchPoints || 0,
+            screen.colorDepth || '',
+            (Intl.DateTimeFormat().resolvedOptions().timeZone) || '',
+            canvas.toDataURL()
         ];
+        
         var raw = parts.join('|');
-        if (window.crypto && window.crypto.subtle && window.crypto.subtle.digest) {
-            var hashBuffer = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(raw));
-            var hashArray = Array.from(new Uint8Array(hashBuffer));
-            return hashArray.map(function(b) { return b.toString(16).padStart(2, '0'); }).join('');
-        }
-    } catch(e) { console.warn('[fingerprint]', e); }
-    var raw2 = (navigator.userAgent || '') + (screen.width || 0) + (screen.height || 0) + ((new Date()).getTimezoneOffset());
-    var hash = 0;
-    for (var i = 0; i < raw2.length; i++) { hash = ((hash << 5) - hash) + raw2.charCodeAt(i); hash |= 0; }
-    return 'fp_' + Math.abs(hash).toString(16);
+        var hashBuffer = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(raw));
+        var hashArray = Array.from(new Uint8Array(hashBuffer));
+        var hardwareHash = hashArray.map(function(b) { return b.toString(16).padStart(2, '0'); }).join('');
+
+        return savedUuid + '::' + hardwareHash;
+        
+    } catch(e) {
+        console.warn('[fingerprint]', e);
+        return 'fallback_' + Date.now();
+    }
 }
 
 async function getIPAddress() {
@@ -394,12 +199,18 @@ async function doSignup() {
 
     try {
         Swal.fire({ title: 'جاري التحقق من الجهاز...', allowOutsideClick: false, didOpen: function() { Swal.showLoading(); } });
-        var fingerprint = await getDeviceFingerprint();
+        
+        // ✅ 1. فصل البصمة لاستخدام الجزء الثابت (HardwareHash)
+        var fullFingerprint = await getDeviceFingerprint();
+        var fingerprintParts = fullFingerprint.split('::');
+        var hardwareHash = fingerprintParts.length > 1 ? fingerprintParts[1] : fullFingerprint;
+        
         var ipAddress = await getIPAddress();
         var browserInfo = getBrowserInfo();
 
         try {
-            var checkRes = await _supabase.rpc('check_device_registered', { p_fingerprint: fingerprint });
+            // ✅ 2. الفحص باستخدام الـ hardwareHash فقط
+            var checkRes = await _supabase.rpc('check_device_registered', { p_fingerprint: hardwareHash });
             if (!checkRes.error && checkRes.data && checkRes.data.registered) {
                 var registeredEmail = checkRes.data.email || 'بريد آخر';
                 return Swal.fire({
@@ -421,8 +232,9 @@ async function doSignup() {
 
         if (res.data && res.data.user) {
             try {
+                // ✅ 3. الحفظ باستخدام الـ hardwareHash فقط
                 await _supabase.rpc('register_device', {
-                    p_fingerprint: fingerprint, p_email: e,
+                    p_fingerprint: hardwareHash, p_email: e,
                     p_user_id: res.data.user.id, p_ip: ipAddress, p_browser_info: browserInfo
                 });
             } catch(regErr) { console.warn('[device register]', regErr); }
@@ -480,30 +292,135 @@ async function doSignup() {
     }
 }
 
-
 // ============================================================
 // app.js — الجزء 4 من 8: الدخول + الخروج + الملف الشخصي
 // ============================================================
 
-function doLogin() {
-    var email = document.getElementById('login-email').value.trim();
-    var password = document.getElementById('login-password').value;
-    if (!email || !password) return Swal.fire(t('alert'), t('fill_fields'), 'warning');
-    Swal.fire({ title: t('verifying'), allowOutsideClick: false, didOpen: function() { Swal.showLoading(); } });
-    _supabase.auth.signInWithPassword({ email: email, password: password }).then(function(res) {
-        if (res.error) { Swal.fire(t('login_failed'), res.error.message, 'error'); return; }
-        _supabase.from('profiles').select('*').eq('id', res.data.user.id).maybeSingle().then(function(pRes) {
-            _supabase.from('platform_settings').select('*').eq('id', 1).maybeSingle().then(function(sRes) {
-                Swal.close();
-                if (!pRes.data) { Swal.fire(t('error'), t('profile_not_found'), 'error'); return; }
-                currentUser = res.data.user;
-                userProfile = pRes.data;
-                platformSettings = sRes.data || {};
-                setupUI();
-                navTo('home');
-            });
-        });
-    });
+async function doLogin(email, password) {
+  // 1. تسجيل الدخول
+  const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
+    email,
+    password
+  });
+
+  if (authError) {
+    return { success: false, error: authError.message };
+  }
+
+  const userId = authData.user.id;
+
+  // 2. حساب بصمة الجهاز
+  const hardwareHash = await getHardwareHash(); // دالتك الموجودة
+  const deviceName = navigator.userAgent; // أو أي طريقة لاسم الجهاز
+  const ipAddress = await getClientIP(); // اختياري
+
+  // 3. البحث عن سجل موجود
+  const { data: existing, error: findError } = await supabase
+    .from('login_devices')
+    .select('*')
+    .eq('user_id', userId)
+    .eq('hardware_hash', hardwareHash)
+    .maybeSingle();
+
+  if (findError) {
+    console.error('خطأ في البحث:', findError);
+  }
+
+  if (existing) {
+    // 4أ. تحديث السجل الموجود (إعادة تنشيطه إذا كان مطروداً)
+    await supabase
+      .from('login_devices')
+      .update({
+        is_active: true,
+        last_login_at: new Date().toISOString(),
+        revoked_at: null,
+        revoked_by: null,
+        ip_address: ipAddress
+      })
+      .eq('id', existing.id);
+  } else {
+    // 4ب. إضافة سجل جديد
+    await supabase
+      .from('login_devices')
+      .insert({
+        user_id: userId,
+        hardware_hash: hardwareHash,
+        device_name: deviceName,
+        ip_address: ipAddress,
+        is_active: true
+      });
+  }
+
+  // 5. لا نلمس registered_devices إطلاقاً
+  // 6. السماح بالدخول
+  return { success: true, user: authData.user };
+}
+
+// استدعِ هذه الدالة عند فتح التطبيق أو كل 30 ثانية
+async function checkIfRevoked() {
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return;
+
+  const hardwareHash = await getHardwareHash();
+
+  const { data, error } = await supabase
+    .from('login_devices')
+    .select('is_active, revoked_at')
+    .eq('user_id', user.id)
+    .eq('hardware_hash', hardwareHash)
+    .maybeSingle();
+
+  if (data && data.is_active === false) {
+    // تم طردك!
+    await supabase.auth.signOut();
+    alert('تم تسجيل خروجك من هذا الجهاز بواسطة المدير.');
+    window.location.href = '/login';
+  }
+}
+
+// استدعاء الدالة عند التحميل
+checkIfRevoked();
+
+// وكل 30 ثانية (اختياري)
+setInterval(checkIfRevoked, 30000);
+
+async function revokeSession(sessionId) {
+  const { data: { user } } = await supabase.auth.getUser();
+
+  const { error } = await supabase
+    .from('login_devices')
+    .update({
+      is_active: false,
+      revoked_at: new Date().toISOString(),
+      revoked_by: user.id
+    })
+    .eq('id', sessionId);
+
+  if (error) {
+    alert('فشل الطرد: ' + error.message);
+  } else {
+    alert('تم طرد المستخدم من هذا الجهاز.');
+  }
+}
+
+async function loadUserSessions(userId) {
+  const { data, error } = await supabase
+    .from('login_devices')
+    .select('*')
+    .eq('user_id', userId)
+    .order('last_login_at', { ascending: false });
+
+  if (error) return;
+
+  const activeCount = data.filter(s => s.is_active).length;
+  const maxDevices = 3; // الحد الأقصى المسموح
+
+  if (activeCount > maxDevices) {
+    console.warn(`⚠️ المستخدم يستخدم ${activeCount} أجهزة (الحد: ${maxDevices})`);
+    // أظهر تنبيهاً أحمر في الواجهة
+  }
+
+  return data;
 }
 
 function setupUI() {
@@ -2366,6 +2283,7 @@ function renderAdmin() {
                                     c += '<div class="tab" onclick="adminTab(this, \'a-offers\')">💸 عروض (' + prCount + ')</div>';
                                     c += '<div class="tab" onclick="adminTab(this, \'a-escrow\')">🔒 المبالغ المحجوزة</div>'; 
                                     c += '<div class="tab" onclick="adminTab(this, \'a-devices\')">📱 الأجهزة</div>';
+                                    c += '<div class="tab" onclick="adminTab(this, \'a-sessions\')">🖥️ الجلسات</div>';  // ✅ السطر الجديد
                                     c += '<div class="tab" onclick="adminTab(this, \'a-cards\')">' + t('cards') + '</div>';
                                     c += '<div class="tab" onclick="adminTab(this, \'a-users\')">مستخدمون</div>';
                                     c += '<div class="tab" onclick="adminTab(this, \'a-ads\')">الإعلانات</div>';
@@ -2393,6 +2311,7 @@ function renderAdmin() {
                                     c += '<div id="a-offers" class="hidden"></div>';
                                     c += '<div id="a-escrow" class="hidden"></div>'; 
                                     c += '<div id="a-devices" class="hidden"></div>';
+                                    c += '<div id="a-sessions" class="hidden"></div>';  // ✅ السطر الجديد
                                     c += '<div id="a-cards" class="hidden"><div class="card" style="padding:15px; margin-bottom:15px;"><h4 style="margin-bottom:10px;">توليد بطاقات جديدة</h4><input type="number" id="gen-amt" placeholder="' + t('card_value') + '"><input type="number" id="gen-cnt" placeholder="' + t('count') + '" value="1"><button class="btn btn-accent" onclick="generateCards()">' + t('generate') + '</button><div id="cards-out" style="margin-top:10px; font-family:monospace; font-size:12px; color:green;"></div></div><div class="card" style="padding:15px;"><h4 style="margin-bottom:10px;">سجل البطاقات</h4><div id="cards-list" style="font-size:13px;">جاري التحميل...</div></div></div>';
                                     c += '<div id="a-users" class="hidden"></div>';
                                     c += '<div id="a-ads" class="hidden"></div>';
@@ -2414,8 +2333,8 @@ function adminTab(el, id) {
     for (var i = 0; i < tabs.length; i++) tabs[i].classList.remove('active');
     el.classList.add('active');
     
-    // أضفنا a-escrow إلى القائمة
-    var contents = ['a-serv', 'a-with', 'a-trans', 'a-offers', 'a-escrow', 'a-devices', 'a-cards', 'a-users', 'a-ads', 'a-settings', 'a-store'];
+    // ✅ أضفنا 'a-sessions' إلى القائمة
+    var contents = ['a-serv', 'a-with', 'a-trans', 'a-offers', 'a-escrow', 'a-devices', 'a-cards', 'a-users', 'a-ads', 'a-settings', 'a-store', 'a-sessions'];
     for (var j = 0; j < contents.length; j++) {
         var e = document.getElementById(contents[j]);
         if (e) e.classList.add('hidden');
@@ -2425,13 +2344,14 @@ function adminTab(el, id) {
     
     if (id === 'a-with') loadAdminWithdrawals();
     if (id === 'a-offers') loadAdminPendingOffers();
-    if (id === 'a-escrow') loadAdminEscrow(); // استدعاء الدالة الجديدة
+    if (id === 'a-escrow') loadAdminEscrow();
     if (id === 'a-devices') loadAdminDevices();
     if (id === 'a-cards') loadAdminCardsList();
     if (id === 'a-users') loadUsersList();
     if (id === 'a-ads') loadAdminAds();
     if (id === 'a-settings') loadAdminSettings();
     if (id === 'a-store') loadAdminStore();
+    if (id === 'a-sessions') loadSessions();  // ✅ السطر الجديد
 }
 
 function loadAdminEscrow() {
@@ -2525,6 +2445,11 @@ function loadAdminDevices() {
                 var created = new Date(dev.created_at).toLocaleDateString('ar-EG');
                 var relTime = getRelativeTime(dev.created_at);
                 var fp = dev.device_fingerprint || '';
+                
+                // ✅ تمييز الحسابات القديمة
+                var isLegacy = fp.startsWith('legacy_');
+                var badge = isLegacy ? '<span style="background:#f39c12; color:white; font-size:10px; padding:2px 6px; border-radius:4px; margin-left:5px;">حساب قديم</span>' : '';
+                
                 var fpShort = fp.length > 16 ? fp.substring(0, 16) + '...' : fp;
                 var browserInfo = dev.browser_info || {};
                 var browserTxt = browserInfo.browser ? (browserInfo.browser + ' / ' + (browserInfo.os || '')) : '-';
@@ -2534,7 +2459,7 @@ function loadAdminDevices() {
                 html += '<td><span dir="ltr" style="font-size:10px;">' + escHtml(dev.email || p.email || '-') + '</span></td>';
                 html += '<td><div style="font-size:11px;">' + created + '</div><div style="font-size:10px; color:#27ae60;">' + relTime + '</div></td>';
                 html += '<td><span dir="ltr" style="font-family:monospace; font-size:10px;">' + escHtml(dev.ip_address || '-') + '</span></td>';
-                html += '<td><div class="fp-code" title="' + escHtml(fp) + '">' + escHtml(fpShort) + '</div><div style="font-size:10px; color:#666;">' + escHtml(browserTxt) + '</div></td>';
+                html += '<td><div class="fp-code" title="' + escHtml(fp) + '">' + escHtml(fpShort) + badge + '</div><div style="font-size:10px; color:#666;">' + escHtml(browserTxt) + '</div></td>';
                 html += '<td><button class="btn btn-danger btn-sm" style="margin:0; padding:6px 10px; font-size:11px;" onclick="deleteDeviceFingerprint(\'' + escJs(dev.id) + '\', \'' + escJs(p.full_name || '') + '\')" title="حذف البصمة"><i class="fa-solid fa-trash"></i></button></td>';
                 html += '</tr>';
             });
@@ -2542,6 +2467,170 @@ function loadAdminDevices() {
             box.innerHTML = html;
         });
     }).catch(handleError);
+}
+
+// ============================================
+// 🖥️ إدارة الجلسات النشطة (login_devices)
+// ============================================
+var _allSessionsCache = []; // كاش للتصفية
+var _currentSessionFilter = 'all';
+var MAX_DEVICES_WARNING = 3; // حد التنبيه
+
+function loadSessions() {
+    var box = document.getElementById('a-sessions');
+    if (!box) return;
+    box.innerHTML = '<p>' + t('loading') + '</p>';
+
+    _supabase.from('login_devices')
+        .select('*')
+        .order('last_login_at', { ascending: false })
+        .then(function(res) {
+            if (res.error) {
+                box.innerHTML = '<p style="color:red;">حدث خطأ: ' + escHtml(res.error.message) + '</p>';
+                return;
+            }
+
+            _allSessionsCache = res.data || [];
+
+            if (_allSessionsCache.length === 0) {
+                box.innerHTML = '<div class="card"><p style="text-align:center;">لا توجد جلسات مسجلة حتى الآن.</p></div>';
+                return;
+            }
+
+            // جلب بيانات المستخدمين
+            var userIds = _allSessionsCache.map(function(s) { return s.user_id; }).filter(function(id) { return id; });
+            _supabase.from('profiles').select('id, full_name, email, role').in('id', userIds).then(function(pRes) {
+                var profilesMap = {};
+                if (pRes.data) pRes.data.forEach(function(p) { profilesMap[p.id] = p; });
+
+                // حساب عدد الأجهزة النشطة لكل مستخدم
+                var activeCount = {};
+                _allSessionsCache.forEach(function(s) {
+                    if (s.is_active) activeCount[s.user_id] = (activeCount[s.user_id] || 0) + 1;
+                });
+
+                // بناء الجدول
+                renderSessionsTable(box, profilesMap, activeCount);
+            });
+        }).catch(handleError);
+}
+
+function renderSessionsTable(box, profilesMap, activeCount) {
+    // تصفية حسب الفلتر الحالي
+    var filtered = _allSessionsCache.filter(function(s) {
+        if (_currentSessionFilter === 'active') return s.is_active;
+        if (_currentSessionFilter === 'revoked') return !s.is_active;
+        return true;
+    });
+
+    var html = '<div class="card" style="padding:15px;">';
+    html += '<h4 style="margin-bottom:15px;">🖥️ الجلسات النشطة (' + _allSessionsCache.length + ')</h4>';
+
+    // أزرار التصفية
+    html += '<div style="display:flex; gap:8px; margin-bottom:15px;">';
+    html += '<button class="btn btn-sm ' + (_currentSessionFilter === 'all' ? 'btn-primary' : '') + '" onclick="filterSessions(\'all\')">الكل</button>';
+    html += '<button class="btn btn-sm ' + (_currentSessionFilter === 'active' ? 'btn-primary' : '') + '" onclick="filterSessions(\'active\')">نشط</button>';
+    html += '<button class="btn btn-sm ' + (_currentSessionFilter === 'revoked' ? 'btn-primary' : '') + '" onclick="filterSessions(\'revoked\')">مطرود</button>';
+    html += '</div>';
+
+    if (filtered.length === 0) {
+        html += '<p style="text-align:center; color:#888;">لا توجد جلسات في هذا التصنيف.</p></div>';
+        box.innerHTML = html;
+        return;
+    }
+
+    html += '<div style="overflow-x:auto;"><table class="devices-table"><thead><tr>';
+    html += '<th>المستخدم</th><th>الجهاز</th><th>آخر دخول</th><th>الحالة</th><th>عدد أجهزته</th><th>إجراء</th>';
+    html += '</tr></thead><tbody>';
+
+    filtered.forEach(function(s) {
+        var p = profilesMap[s.user_id] || { full_name: 'غير معروف', email: s.user_id };
+        var count = activeCount[s.user_id] || 0;
+        var isOver = count > MAX_DEVICES_WARNING;
+        var lastLogin = s.last_login_at ? new Date(s.last_login_at).toLocaleString('ar-EG') : '-';
+        var relTime = s.last_login_at ? getRelativeTime(s.last_login_at) : '-';
+        var deviceLabel = s.device_name ? s.device_name.substring(0, 30) : (s.hardware_hash ? s.hardware_hash.substring(0, 12) : '-');
+
+        var statusHtml = s.is_active
+            ? '<span style="color:#27ae60;">🟢 نشط</span>'
+            : '<span style="color:#e74c3c;">🔴 مطرود</span>';
+
+        var actionHtml = s.is_active
+            ? '<button class="btn btn-danger btn-sm" style="margin:0; padding:6px 10px; font-size:11px;" onclick="revokeSession(\'' + escJs(s.id) + '\', \'' + escJs(p.full_name || '') + '\')" title="طرد"><i class="fa-solid fa-ban"></i></button>'
+            : '<button class="btn btn-success btn-sm" style="margin:0; padding:6px 10px; font-size:11px;" onclick="reactivateSession(\'' + escJs(s.id) + '\', \'' + escJs(p.full_name || '') + '\')" title="إعادة تنشيط"><i class="fa-solid fa-check"></i></button>';
+
+        html += '<tr style="' + (isOver ? 'background:#fee;' : '') + '">';
+        html += '<td><b>' + escHtml(p.full_name || 'غير معروف') + '</b><br><small style="color:#888;">' + escHtml(p.email || '') + '</small></td>';
+        html += '<td><div style="font-size:11px;" title="' + escHtml(s.device_name || '') + '">' + escHtml(deviceLabel) + '</div><div style="font-size:10px; color:#666;" dir="ltr">' + escHtml(s.ip_address || '-') + '</div></td>';
+        html += '<td><div style="font-size:11px;">' + lastLogin + '</div><div style="font-size:10px; color:#27ae60;">' + relTime + '</div></td>';
+        html += '<td>' + statusHtml + '</td>';
+        html += '<td style="font-weight:bold; ' + (isOver ? 'color:red;' : '') + '">' + count + (isOver ? ' ⚠️' : '') + '</td>';
+        html += '<td>' + actionHtml + '</td>';
+        html += '</tr>';
+    });
+
+    html += '</tbody></table></div></div>';
+    box.innerHTML = html;
+}
+
+// تصفية الجلسات
+function filterSessions(type) {
+    _currentSessionFilter = type;
+    // إعادة العرض بدون إعادة جلب من السيرفر
+    var box = document.getElementById('a-sessions');
+    if (!box) return;
+
+    var userIds = _allSessionsCache.map(function(s) { return s.user_id; }).filter(function(id) { return id; });
+    _supabase.from('profiles').select('id, full_name, email, role').in('id', userIds).then(function(pRes) {
+        var profilesMap = {};
+        if (pRes.data) pRes.data.forEach(function(p) { profilesMap[p.id] = p; });
+        var activeCount = {};
+        _allSessionsCache.forEach(function(s) {
+            if (s.is_active) activeCount[s.user_id] = (activeCount[s.user_id] || 0) + 1;
+        });
+        renderSessionsTable(box, profilesMap, activeCount);
+    });
+}
+
+// طرد جلسة
+function revokeSession(sessionId, userName) {
+    if (!confirm('هل تريد طرد ' + (userName || 'هذا المستخدم') + ' من هذا الجهاز؟')) return;
+
+    _supabase.auth.getUser().then(function(uRes) {
+        var adminId = uRes.data && uRes.data.user ? uRes.data.user.id : null;
+        _supabase.from('login_devices')
+            .update({
+                is_active: false,
+                revoked_at: new Date().toISOString(),
+                revoked_by: adminId
+            })
+            .eq('id', sessionId)
+            .then(function(res) {
+                if (res.error) {
+                    alert('فشل الطرد: ' + res.error.message);
+                } else {
+                    alert('✅ تم طرد المستخدم من هذا الجهاز.');
+                    loadSessions(); // إعادة تحميل
+                }
+            });
+    });
+}
+
+// إعادة تنشيط جلسة
+function reactivateSession(sessionId, userName) {
+    if (!confirm('هل تريد إعادة تنشيط ' + (userName || 'هذا المستخدم') + ' على هذا الجهاز؟')) return;
+
+    _supabase.from('login_devices')
+        .update({ is_active: true, revoked_at: null, revoked_by: null })
+        .eq('id', sessionId)
+        .then(function(res) {
+            if (res.error) {
+                alert('فشل: ' + res.error.message);
+            } else {
+                alert('✅ تم إعادة التنشيط.');
+                loadSessions();
+            }
+        });
 }
 
 function deleteDeviceFingerprint(id, userName) {
