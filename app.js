@@ -2878,60 +2878,65 @@ function loadAdminPendingOffers() {
     if (!box) return;
     box.innerHTML = '<p>' + t('loading') + '</p>';
     
-    // جلب العروض أولاً
-    _supabase.from('payment_requests').select('*').in('status', ['pending', 'paid']).order('created_at', { ascending: false }).limit(50).then(function(res) {
-        if (res.error) { box.innerHTML = '<p style="color:red;">' + escHtml(res.error.message) + '</p>'; return; }
-        if (!res.data || !res.data.length) { box.innerHTML = '<div class="card"><p style="text-align:center;">لا توجد عروض.</p></div>'; return; }
-        
-        // استخراج معرفات العملاء والمزودين
-        var userIds = [];
-        res.data.forEach(function(pr) {
-            if (pr.client_id) userIds.push(pr.client_id);
-            if (pr.provider_id) userIds.push(pr.provider_id);
-        });
-        userIds = [...new Set(userIds)]; // إزالة التكرار
-        
-        // جلب بيانات المستخدمين يدوياً
-        _supabase.from('profiles').select('id, full_name, phone').in('id', userIds).then(function(pRes) {
-            var profilesMap = {};
-            if (pRes.data) pRes.data.forEach(function(p) { profilesMap[p.id] = p; });
+    // ✅ جلب العروض الجديدة فقط (بدون أي فلترة للقديمة)
+    _supabase.from('payment_requests')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .then(function(res) {
+            if (res.error) { box.innerHTML = '<p style="color:red;">' + escHtml(res.error.message) + '</p>'; return; }
+            if (!res.data || !res.data.length) { box.innerHTML = '<div class="card"><p style="text-align:center;">لا توجد عروض.</p></div>'; return; }
             
-            var html = '<div class="card" style="padding:15px;"><h4 style="margin-bottom:15px;">💸 عروض الأسعار (' + res.data.length + ')</h4>';
+            var userIds = [];
             res.data.forEach(function(pr) {
-                var provider = profilesMap[pr.provider_id] || {}; // ربط المزود
-                var client = profilesMap[pr.client_id] || {};     // ربط العميل
-                
-                var statusColor = pr.status === 'paid' ? '#27ae60' : '#f39c12';
-                var statusText = pr.status === 'paid' ? '✅ مدفوع' : '⏳ معلق';
-                var paymentMethod = pr.payment_method === 'wallet' ? '💳 محفظة' : pr.payment_method === 'phone_transfer' ? '📱 تحويل هاتف' : '-';
-                var created = new Date(pr.created_at).toLocaleDateString('ar-EG');
-                var relTime = getRelativeTime(pr.created_at);
-                var expiresLeft = Math.max(0, Math.floor((new Date(pr.expires_at) - Date.now()) / 3600000));
-                html += '<div style="border:1px solid #ddd; border-radius:10px; padding:12px; margin-bottom:10px; border-right:4px solid ' + statusColor + ';">' +
-                    '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">' +
-                        '<span style="background:' + statusColor + '; color:white; padding:3px 10px; border-radius:10px; font-size:11px; font-weight:bold;">' + statusText + '</span>' +
-                        '<strong style="color:var(--accent); font-size:18px;">' + escHtml(pr.amount) + ' ' + t('currency') + '</strong>' +
-                    '</div>' +
-                    '<div style="font-size:12px; line-height:1.8;">' +
-                        '<div>👤 <b>المزود:</b> ' + escHtml(provider.full_name || '-') + ' <span dir="ltr">(' + escHtml(provider.phone || '-') + ')</span></div>' +
-                        '<div>👤 <b>العميل:</b> ' + escHtml(client.full_name || '-') + ' <span dir="ltr">(' + escHtml(client.phone || '-') + ')</span></div>' +
-                        '<div>💳 <b>طريقة الدفع:</b> ' + paymentMethod + '</div>' +
-                        '<div>📝 <b>النوع:</b> ' + (pr.payment_type === 'deposit' ? 'عربون' : 'كامل المبلغ') + '</div>' +
-                        (pr.note ? '<div>💬 <b>ملاحظة:</b> ' + escHtml(pr.note) + '</div>' : '') +
-                        '<div style="color:#666; font-size:11px; margin-top:5px;">📅 ' + created + ' - ' + relTime + '</div>' +
-                        (pr.status === 'pending' ? '<div style="color:#f39c12; font-size:11px;">⏳ ينتهي خلال ' + expiresLeft + ' ساعة</div>' : '') +
-                    '</div>';
-                if (pr.receipt_url) {
-                    html += '<a href="' + escHtml(pr.receipt_url) + '" target="_blank" style="color:var(--accent); font-size:12px; display:block; margin-top:8px;"><i class="fa-solid fa-image"></i> عرض إشعار التحويل</a>';
-                }
-                html += '</div>';
+                if (pr.client_id) userIds.push(pr.client_id);
+                if (pr.provider_id) userIds.push(pr.provider_id);
             });
-            html += '</div>';
-            box.innerHTML = html;
-        });
-    }).catch(handleError);
+            userIds = [...new Set(userIds)];
+            
+            _supabase.from('profiles').select('id, full_name, phone').in('id', userIds).then(function(pRes) {
+                var profilesMap = {};
+                if (pRes.data) pRes.data.forEach(function(p) { profilesMap[p.id] = p; });
+                
+                var html = '<div class="card" style="padding:15px;"><h4 style="margin-bottom:15px;">💸 سجل العروض (' + res.data.length + ')</h4>';
+                
+                res.data.forEach(function(pr) {
+                    var provider = profilesMap[pr.provider_id] || {};
+                    var client = profilesMap[pr.client_id] || {};
+                    
+                    var statusColor, statusText;
+                    if (pr.status === 'paid') { statusColor = '#27ae60'; statusText = 'مدفوع'; }
+                    else if (pr.status === 'completed') { statusColor = '#8e44ad'; statusText = 'مكتمل'; }
+                    else if (pr.status === 'rejected') { statusColor = '#e74c3c'; statusText = 'مرفوض'; }
+                    else if (pr.status === 'pending') { statusColor = '#f39c12'; statusText = 'معلق'; }
+                    else { statusColor = '#95a5a6'; statusText = pr.status || 'غير معروف'; }
+                    
+                    var paymentMethod = pr.payment_method === 'wallet' ? '💳 محفظة' : pr.payment_method === 'phone_transfer' ? '📱 تحويل هاتف' : '-';
+                    var created = new Date(pr.created_at).toLocaleDateString('ar-EG');
+                    var relTime = getRelativeTime(pr.created_at);
+                    
+                    html += '<div style="border:1px solid #ddd; border-radius:10px; padding:12px; margin-bottom:10px; border-right:4px solid ' + statusColor + ';">' +
+                        '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">' +
+                            '<span style="background:' + statusColor + '; color:white; padding:3px 10px; border-radius:10px; font-size:11px; font-weight:bold;">' + statusText + '</span>' +
+                            '<strong style="color:var(--accent); font-size:18px;">' + escHtml(pr.amount) + ' ' + t('currency') + '</strong>' +
+                        '</div>' +
+                        '<div style="font-size:12px; line-height:1.8;">' +
+                            '<div>👤 <b>المزود:</b> ' + escHtml(provider.full_name || '-') + ' <span dir="ltr">(' + escHtml(provider.phone || '-') + ')</span></div>' +
+                            '<div>👤 <b>العميل:</b> ' + escHtml(client.full_name || '-') + ' <span dir="ltr">(' + escHtml(client.phone || '-') + ')</span></div>' +
+                            '<div>💳 <b>طريقة الدفع:</b> ' + paymentMethod + '</div>' +
+                            '<div>📝 <b>النوع:</b> ' + (pr.payment_type === 'deposit' ? 'عربون' : 'كامل المبلغ') + '</div>' +
+                            (pr.note ? '<div>💬 <b>ملاحظة:</b> ' + escHtml(pr.note) + '</div>' : '') +
+                            '<div style="color:#666; font-size:11px; margin-top:5px;">📅 ' + created + ' - ' + relTime + '</div>' +
+                        '</div>';
+                    if (pr.receipt_url) {
+                        html += '<a href="' + escHtml(pr.receipt_url) + '" target="_blank" style="color:var(--accent); font-size:12px; display:block; margin-top:8px;"><i class="fa-solid fa-image"></i> عرض الإشعار</a>';
+                    }
+                    html += '</div>';
+                });
+                html += '</div>';
+                box.innerHTML = html;
+            });
+        }).catch(handleError);
 }
-
 
 // ============================================================
 // app.js — الجزء 10ب من 12: باقي دوال الإدارة
@@ -3513,32 +3518,51 @@ function releaseFunds(requestId) {
                 return Swal.fire('خطأ', res.error ? res.error.message : (res.data ? res.data.message : 'فشل التحرير'), 'error');
             }
             
-            // ✅ 1. تحديث فوري للفقاعة
-            if (!window._prCache) window._prCache = {};
-            window._prCache[requestId] = { status: 'completed', method: 'wallet' };
-            if (typeof updateBubbleUI === 'function') {
-                updateBubbleUI(requestId, 'completed', 'wallet', false);
-            }
-            
-            // ✅ 2. جلب المبلغ + المزود لإرسال رسالة الإثبات
-            _supabase.from('payment_requests').select('amount, provider_id').eq('id', requestId).maybeSingle().then(function(pr) {
-                var amount = (pr.data && pr.data.amount) ? pr.data.amount : 0;
-                var providerId = (pr.data && pr.data.provider_id) ? pr.data.provider_id : currentChatUserId;
-                
-                var textMsg = "✅ تم تحرير مبلغ " + amount + " " + t('currency') + ".\n" +
-                              "المبلغ تحوّل إلى محفظة المزود. شكراً لك!";
-                
-                _supabase.from('messages').insert([{
-                    sender_id: currentUser.id,
-                    receiver_id: providerId,
-                    message: textMsg,
-                    message_type: 'text'
-                }]).then(function() {
-                    Swal.fire('تم', 'تم تحرير المبلغ للمزود بنجاح', 'success');
-                    if (typeof loadChatMessages === 'function') loadChatMessages();
-                    if (typeof renderEscrow === 'function') renderEscrow();
+            // ✅ تحديث حالة العرض في قاعدة البيانات (لضمان بقائه في السجل)
+            _supabase.from('payment_requests')
+                .update({ 
+                    status: 'completed', 
+                    is_released: true,
+                    released_at: new Date().toISOString()
+                })
+                .eq('id', requestId)
+                .then(function(updateRes) {
+                    if (updateRes.error) {
+                        console.warn('[releaseFunds] فشل تحديث السجل:', updateRes.error);
+                    }
+                    
+                    // ✅ تحديث فوري للفقاعة
+                    if (!window._prCache) window._prCache = {};
+                    window._prCache[requestId] = { status: 'completed', method: 'wallet' };
+                    if (typeof updateBubbleUI === 'function') {
+                        updateBubbleUI(requestId, 'completed', 'wallet', false);
+                    }
+                    
+                    // ✅ جلب المبلغ + المزود لإرسال رسالة الإثبات
+                    _supabase.from('payment_requests').select('amount, provider_id').eq('id', requestId).maybeSingle().then(function(pr) {
+                        var amount = (pr.data && pr.data.amount) ? pr.data.amount : 0;
+                        var providerId = (pr.data && pr.data.provider_id) ? pr.data.provider_id : currentChatUserId;
+                        
+                        var textMsg = "✅ تم تحرير مبلغ " + amount + " " + t('currency') + ".\n" +
+                                      "المبلغ تحوّل إلى محفظة المزود. شكراً لك!";
+                        
+                        _supabase.from('messages').insert([{
+                            sender_id: currentUser.id,
+                            receiver_id: providerId,
+                            message: textMsg,
+                            message_type: 'text'
+                        }]).then(function() {
+                            Swal.fire('تم', 'تم تحرير المبلغ للمزود بنجاح', 'success');
+                            if (typeof loadChatMessages === 'function') loadChatMessages();
+                            if (typeof renderEscrow === 'function') renderEscrow();
+                            
+                            // ✅ إعادة تحميل سجل العروض إذا كان مفتوحاً
+                            if (typeof loadAdminPendingOffers === 'function') {
+                                loadAdminPendingOffers();
+                            }
+                        });
+                    });
                 });
-            });
         }).catch(handleError);
     });
 }
