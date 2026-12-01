@@ -1,4 +1,214 @@
+// ============================================================
+// app.js — الجزء 1 من 8
+// ============================================================
 
+var _supabase = supabase.createClient('https://ggaxlmhzdeczhgyjwyct.supabase.co', 'sb_publishable_Dy1TLIvbtiEEJM89KY9JzQ_eip7fCUI');
+var currentLang = localStorage.getItem('lang') || 'ar';
+var currentUser = null, userProfile = null, platformSettings = {};
+
+var translations = {
+    ar: {
+        app_name: "منصة خدمات", app_name_short: "خدمات", login_title: "سجل دخولك",
+        email: "البريد الإلكتروني", password: "كلمة المرور", login_btn: "دخول",
+        create_acc: "أنشئ حساباً جديداً", signup_title: "حساب جديد", full_name: "الاسم الكامل",
+        phone: "رقم الهاتف", role_user: "صاحب عمل", role_provider: "مزود خدمة",
+        signup_btn: "تسجيل", have_acc: "لديك حساب؟ سجل الدخول", nav_home: "الرئيسية",
+        nav_services: "الخدمات", nav_wallet: "المحفظة", nav_orders: "طلباتي",
+        nav_my_services: "خدماتي", nav_messages: "الرسائل", nav_admin: "الإدارة",
+        nav_store: "المتجر", nav_cart: "السلة", nav_purchases: "مشترياتي",
+        welcome: "مرحباً، ", balance_title: "رصيد محفظتك", currency: "د.ل",
+        deposit: "شحن", request_service: "طلب خدمة", add_service: "أضف خدمتك",
+        admin_panel_btn: "لوحة الإدارة", tab_card: "بطاقة شحن", tab_bank: "تحويل بنكي",
+        tab_withdraw: "سحب", tab_transfer: "تحويل", card_code: "أدخل كود البطاقة",
+        confirm: "تأكيد", bank: "المصرف", name: "الاسم", account: "الحساب",
+        branch: "الفرع", iban: "رقم الحساب الدولي (IBAN)", acc_num: "رقم الحساب",
+        send: "إرسال", transfer_note: "حول فوراً عبر رقم هاتف المستخدم.",
+        search: "بحث", transfer_now: "تحويل الآن", services_title: "الخدمات",
+        new_service: "خدمة جديدة", status: "الحالة", approved: "معتمدة",
+        pending: "قيد المراجعة", rejected: "مرفوضة", no_services: "لا يوجد خدمات.",
+        no_services_avail: "لا يوجد خدمات متاحة.", request: "طلب",
+        add_service_title: "إضافة خدمة", price: "السعر", desc: "الوصف",
+        cancel: "إلغاء", orders_title: "طلباتي", no_orders: "لا يوجد طلبات.",
+        admin_title: "الإدارة", users: "المستخدمون", total_money: "إجمالي الأموال",
+        my_balance: "رصيد محفظتي", withdrawals: "سحب", transfers: "تحويلات",
+        cards: "بطاقات", approve: "موافقة", reject: "رفض", view_receipt: "عرض الإيصال",
+        generate: "توليد", card_value: "قيمة البطاقة", count: "العدد",
+        alert: "تنبيه", error: "خطأ", success: "تم", fill_fields: "ملء جميع الحقول",
+        login_failed: "فشل الدخول", invalid_creds: "البريد غير مؤكد أو كلمة المرور خاطئة",
+        profile_not_found: "الملف الشخصي غير موجود", creating: "جاري الإنشاء...",
+        created_login: "تم إنشاء الحساب! يرجى تفقد بريدك الإلكتروني لتأكيد الحساب، ثم قم بتسجيل الدخول.",
+        verifying: "جاري التحقق...", sending: "جاري الإرسال...", uploading: "جاري الرفع...",
+        request_sent: "تم إرسال الطلب", upload_failed: "فشل رفع الملف",
+        number_not_found: "رقم غير موجود", transferring: "جاري التحويل...",
+        transfer_success: "تم التحويل بنجاح", insufficient_balance: "رصيد غير كافٍ",
+        top_up: "اشحن محفظتك", confirm_order: "تأكيد",
+        deduct_for: "خصم {amount} لطلب {title}؟", yes: "نعم",
+        ordering: "جاري الطلب...", order_success: "تم الطلب بنجاح",
+        loading: "جاري التحميل...", generating: "جاري التوليد...", generated: "تم التوليد",
+        reject_reason: "سبب الرفض", rejected_msg: "تم الرفض", approved_msg: "تمت الموافقة",
+        bal_insufficient: "الرصيد غير كافٍ", added_msg: "تمت الإضافة",
+        profile: "الملف الشخصي", role: "الدور", role_admin: "مدير",
+        role_provider: "مزود", role_user: "مستخدم", close: "إغلاق",
+        card_redeemed: "تم شحن البطاقة بنجاح!",
+        card_error: "البطاقة غير صالحة أو مستخدمة", date_joined: "تاريخ الانضمام",
+        reject_transfer: "رفض التحويل",
+        logout_confirm: "هل أنت متأكد من تسجيل الخروج؟", yes_logout: "نعم، سجّل الخروج",
+        today: "اليوم", yesterday: "أمس",
+        time_ago_seconds: "منذ لحظات", time_ago_minute: "منذ دقيقة",
+        time_ago_minutes: "منذ {n} دقائق", time_ago_hour: "منذ ساعة",
+        time_ago_hours: "منذ {n} ساعات", time_ago_day: "منذ يوم",
+        time_ago_days: "منذ {n} أيام", time_ago_week: "منذ أسبوع",
+        time_ago_weeks: "منذ {n} أسابيع", time_ago_month: "منذ شهر",
+        time_ago_months: "منذ {n} أشهر",
+        chat_expires_in: "متبقي", chat_expired: "انتهت مدة المحادثة",
+        extend_chat: "تمديد المحادثة",
+        tab_requests: "📋 الطلبات", tab_transactions: "📜 سجل المعاملات",
+        pending_offers: "عروض تنتظر ردك",
+        send_payment_request: "💸 إرسال طلب دفع", request_payment_title: "إرسال طلب دفع",
+        full_payment: "كامل المبلغ", deposit_payment: "عربون (دفعة مقدمة)",
+        pay_now: "ادفع الآن", reject_offer: "رفض",
+        type_message: "اكتب رسالتك...", record_voice: "تسجيل صوتي",
+        attach_image: "صورة", attach_file: "ملف PDF", emoji: "إيموجي",
+        recording: "جاري التسجيل... اضغط للإرسال",
+        
+        // --- الكلمات الجديدة التي حلت مشكلة الصور ---
+        amount: "المبلغ",
+        bank_name: "اسم المصرف",
+        withdraw_note: "ملاحظة: سيتم خصم المبلغ من رصيدك حتى تتم الموافقة على الطلب.",
+        transfer_amt: "مبلغ التحويل",
+        send_review: "إرسال للمراجعة",
+        cancel_request: "إلغاء الطلب"
+    },
+    en: {
+        app_name: "Khdamat", app_name_short: "Khdamat", login_title: "Login",
+        email: "Email", password: "Password", login_btn: "Login",
+        create_acc: "Create Account", signup_title: "New Account", full_name: "Full Name",
+        phone: "Phone", role_user: "Client", role_provider: "Provider",
+        signup_btn: "Sign Up", have_acc: "Have an account? Login", nav_home: "Home",
+        nav_services: "Services", nav_wallet: "Wallet", nav_orders: "Orders",
+        nav_my_services: "My Services", nav_messages: "Messages", nav_admin: "Admin",
+        nav_store: "Store", nav_cart: "Cart", nav_purchases: "My Purchases",
+        welcome: "Welcome, ", balance_title: "Wallet Balance", currency: "LYD",
+        deposit: "Deposit", request_service: "Request Service", add_service: "Add your service",
+        admin_panel_btn: "Admin Panel", tab_card: "Recharge Card", tab_bank: "Bank Transfer",
+        tab_withdraw: "Withdraw", tab_transfer: "Transfer", card_code: "Enter card code",
+        confirm: "Confirm", bank: "Bank", name: "Name", account: "Account",
+        branch: "Branch", iban: "IBAN", acc_num: "Account Number", send: "Send",
+        transfer_note: "Transfer via phone number.", search: "Search", transfer_now: "Transfer Now",
+        services_title: "Services", new_service: "New Service",
+        status: "Status", approved: "Approved", pending: "Pending", rejected: "Rejected",
+        no_services: "No services found.", no_services_avail: "No services available.",
+        request: "Request", add_service_title: "Add Service", price: "Price", desc: "Description",
+        cancel: "Cancel", orders_title: "My Orders", no_orders: "No orders found.",
+        admin_title: "Admin Panel", users: "Users", total_money: "Total Money",
+        my_balance: "My Balance", withdrawals: "Withdrawals", transfers: "Transfers",
+        cards: "Cards", approve: "Approve", reject: "Reject", view_receipt: "View Receipt",
+        generate: "Generate", card_value: "Card Value", count: "Count",
+        alert: "Alert", error: "Error", success: "Done", fill_fields: "Please fill all fields",
+        login_failed: "Login Failed", invalid_creds: "Email not confirmed or wrong password",
+        profile_not_found: "Profile not found", creating: "Creating...",
+        created_login: "Account created! Please check your email to confirm, then login.",
+        verifying: "Verifying...", sending: "Sending...", uploading: "Uploading...",
+        request_sent: "Request sent", upload_failed: "Upload failed",
+        number_not_found: "Number not found", transferring: "Transferring...",
+        transfer_success: "Transferred!", insufficient_balance: "Insufficient balance",
+        top_up: "Top up your wallet", confirm_order: "Confirm",
+        deduct_for: "Deduct {amount} for {title}?", yes: "Yes",
+        ordering: "Ordering...", order_success: "Order successful",
+        loading: "Loading...", generating: "Generating...", generated: "Generated!",
+        reject_reason: "Rejection reason", rejected_msg: "Rejected", approved_msg: "Approved",
+        bal_insufficient: "Insufficient balance", added_msg: "Added!",
+        profile: "Profile", role: "Role", role_admin: "Admin",
+        role_provider: "Provider", role_user: "User", close: "Close",
+        card_redeemed: "Card redeemed!",
+        card_error: "Invalid or used card", date_joined: "Joined Date",
+        reject_transfer: "Reject Transfer",
+        logout_confirm: "Are you sure you want to logout?", yes_logout: "Yes, logout",
+        today: "Today", yesterday: "Yesterday",
+        time_ago_seconds: "Just now", time_ago_minute: "A minute ago",
+        time_ago_minutes: "{n} minutes ago", time_ago_hour: "An hour ago",
+        time_ago_hours: "{n} hours ago", time_ago_day: "A day ago",
+        time_ago_days: "{n} days ago", time_ago_week: "A week ago",
+        time_ago_weeks: "{n} weeks ago", time_ago_month: "A month ago",
+        time_ago_months: "{n} months ago",
+        chat_expires_in: "Remaining", chat_expired: "Chat expired",
+        extend_chat: "Extend chat",
+        tab_requests: "📋 Requests", tab_transactions: "📜 Transactions",
+        pending_offers: "Offers awaiting reply",
+        send_payment_request: "💸 Send Payment Request", request_payment_title: "Send Payment Request",
+        full_payment: "Full amount", deposit_payment: "Deposit (advance)",
+        pay_now: "Pay Now", reject_offer: "Reject",
+        type_message: "Type your message...", record_voice: "Voice",
+        attach_image: "Image", attach_file: "PDF", emoji: "Emoji",
+        recording: "Recording... tap to send",
+
+        // --- الكلمات الجديدة ---
+        amount: "Amount",
+        bank_name: "Bank Name",
+        withdraw_note: "Note: The amount will be deducted from your balance until the request is approved.",
+        transfer_amt: "Transfer Amount",
+        send_review: "Send for Review",
+        cancel_request: "Cancel Request"
+    }
+};
+
+function t(key) { return (translations[currentLang] && translations[currentLang][key]) || translations.ar[key] || key; }
+function tr(key, vars) { var s = t(key); if (vars) Object.keys(vars).forEach(function(k) { s = s.replace('{' + k + '}', vars[k]); }); return s; }
+
+
+// ============================================================
+// app.js — الجزء 2 من 8: الدوال المساعدة
+// ============================================================
+
+function escHtml(v) {
+    return String(v == null ? '' : v).replace(/[&<>"']/g, function(c) {
+        return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c];
+    });
+}
+function escJs(s) {
+    return String(s == null ? '' : s).replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\r/g, '\\r').replace(/\n/g, '\\n').replace(/</g, '\\x3c');
+}
+function escAttr(s) { return escHtml(escJs(s)); }
+
+function handleError(err) {
+    console.error('[app]', err);
+    if (Swal.isVisible()) Swal.close();
+    Swal.fire(t('error'), (err && err.message) ? err.message : t('error'), 'error');
+}
+
+function parseBankDetails(str) {
+    var parts = String(str || '').split(' | ');
+    return {
+        full_name: parts[0] || '-',
+        bank_name: parts[1] || '-',
+        branch: parts[2] || '-',
+        account_number: parts[3] || '-',
+        iban: parts[4] || '-'
+    };
+}
+
+// ✅ حساب الوقت النسبي بالفصحى
+function getRelativeTime(date) {
+    if (!date) return '';
+    var d = (date instanceof Date) ? date : new Date(date);
+    var diff = Math.floor((Date.now() - d.getTime()) / 1000);
+    if (diff < 60) return t('time_ago_seconds');
+    var mins = Math.floor(diff / 60);
+    if (mins === 1) return t('time_ago_minute');
+    if (mins < 60) return tr('time_ago_minutes', { n: mins });
+    var hours = Math.floor(mins / 60);
+    if (hours === 1) return t('time_ago_hour');
+    if (hours < 24) return tr('time_ago_hours', { n: hours });
+    var days = Math.floor(hours / 24);
+    if (days === 1) return t('time_ago_day');
+    if (days < 7) return tr('time_ago_days', { n: days });
+    var weeks = Math.floor(days / 7);
+    if (weeks === 1) return t('time_ago_week');
+    if (weeks < 4) return tr('time_ago_weeks', { n: weeks });
+    var months = Math.floor(days / 30);
+    if (months === 1) return t('time_ago_month');
+    return tr('time_ago_months', { n: months });
+}
 
 // ✅ عدّاد حي يتحدث كل دقيقة
 var _liveTimersInterval = null;
