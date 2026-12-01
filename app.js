@@ -506,64 +506,101 @@ async function doSignup() {
 // app.js — الجزء 4 من 8: الدخول + الخروج + الملف الشخصي
 // ============================================================
 
-async function doLogin(email, password) {
-  // 1. تسجيل الدخول
-  const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
-    email,
-    password
-  });
+async function doLogin() {
+    // 1. جلب البيانات من الحقول
+    var email = document.getElementById('login-email').value.trim();
+    var password = document.getElementById('login-password').value;
+    
+    if (!email || !password) {
+        return Swal.fire(t('alert'), t('fill_fields'), 'warning');
+    }
 
-  if (authError) {
-    return { success: false, error: authError.message };
-  }
+    Swal.fire({ title: 'جاري الدخول...', allowOutsideClick: false, didOpen: function() { Swal.showLoading(); } });
 
-  const userId = authData.user.id;
+    try {
+        // 2. تسجيل الدخول عبر Supabase
+        var authRes = await _supabase.auth.signInWithPassword({ email: email, password: password });
+        
+        if (authRes.error) {
+            return Swal.fire(t('login_failed'), t('invalid_creds'), 'error');
+        }
 
-  // 2. حساب بصمة الجهاز
-  const hardwareHash = await getHardwareHash(); // دالتك الموجودة
-  const deviceName = navigator.userAgent; // أو أي طريقة لاسم الجهاز
-  const ipAddress = await getClientIP(); // اختياري
+        var userId = authRes.data.user.id;
 
-  // 3. البحث عن سجل موجود
-  const { data: existing, error: findError } = await supabase
-    .from('login_devices')
-    .select('*')
-    .eq('user_id', userId)
-    .eq('hardware_hash', hardwareHash)
-    .maybeSingle();
+        // 3. جلب الملف الشخصي
+        var profileRes = await _supabase.from('profiles').select('*').eq('id', userId).maybeSingle();
+        if (profileRes.error || !profileRes.data) {
+            return Swal.fire(t('error'), t('profile_not_found'), 'error');
+        }
+        
+        currentUser = authRes.data.user;
+        userProfile = profileRes.data;
 
-  if (findError) {
-    console.error('خطأ في البحث:', findError);
-  }
+        // 4. ✅ تسجيل الجهاز في login_devices (بدون منع الدخول)
+        try {
+            // نستخدم دالة البصمة الموجودة عندك
+            var fullFingerprint = await getDeviceFingerprint();
+            var fingerprintParts = fullFingerprint.split('::');
+            var hardwareHash = fingerprintParts.length > 1 ? fingerprintParts[1] : fullFingerprint;
+            
+            // جلب الـ IP (إذا كانت الدالة موجودة)
+            var ipAddress = 'unknown';
+            if (typeof getIPAddress === 'function') {
+                ipAddress = await getIPAddress();
+            }
+            
+            var deviceName = navigator.userAgent;
 
-  if (existing) {
-    // 4أ. تحديث السجل الموجود (إعادة تنشيطه إذا كان مطروداً)
-    await supabase
-      .from('login_devices')
-      .update({
-        is_active: true,
-        last_login_at: new Date().toISOString(),
-        revoked_at: null,
-        revoked_by: null,
-        ip_address: ipAddress
-      })
-      .eq('id', existing.id);
-  } else {
-    // 4ب. إضافة سجل جديد
-    await supabase
-      .from('login_devices')
-      .insert({
-        user_id: userId,
-        hardware_hash: hardwareHash,
-        device_name: deviceName,
-        ip_address: ipAddress,
-        is_active: true
-      });
-  }
+            // البحث عن السجل
+            var findRes = await _supabase
+                .from('login_devices')
+                .select('id')
+                .eq('user_id', userId)
+                .eq('hardware_hash', hardwareHash)
+                .maybeSingle();
 
-  // 5. لا نلمس registered_devices إطلاقاً
-  // 6. السماح بالدخول
-  return { success: true, user: authData.user };
+            if (findRes.data) {
+                // تحديث السجل الموجود (وإعادة تنشيطه إذا كان مطروداً)
+                await _supabase
+                    .from('login_devices')
+                    .update({
+                        is_active: true,
+                        last_login_at: new Date().toISOString(),
+                        revoked_at: null,
+                        revoked_by: null,
+                        ip_address: ipAddress
+                    })
+                    .eq('id', findRes.data.id);
+            } else {
+                // إضافة سجل جديد
+                await _supabase
+                    .from('login_devices')
+                    .insert({
+                        user_id: userId,
+                        hardware_hash: hardwareHash,
+                        device_name: deviceName,
+                        ip_address: ipAddress,
+                        is_active: true
+                    });
+            }
+        } catch (devErr) {
+            console.warn('[login_devices]', devErr);
+            // لا نوقف الدخول إذا فشل تسجيل الجهاز
+        }
+
+        // 5. إخفاء شاشة الدخول وإظهار التطبيق
+        Swal.close();
+        document.getElementById('auth-container').classList.add('hidden');
+        document.getElementById('main-app').classList.remove('hidden');
+        
+        // 6. إعداد الواجهة
+        setupUI();
+        navTo('home');
+
+    } catch (err) {
+        console.error('[login]', err);
+        handleError(err);
+    }
 }
 
 // استدعِ هذه الدالة عند فتح التطبيق أو كل 30 ثانية
@@ -585,31 +622,6 @@ async function checkIfRevoked() {
     await supabase.auth.signOut();
     alert('تم تسجيل خروجك من هذا الجهاز بواسطة المدير.');
     window.location.href = '/login';
-  }
-}
-
-// استدعاء الدالة عند التحميل
-checkIfRevoked();
-
-// وكل 30 ثانية (اختياري)
-setInterval(checkIfRevoked, 30000);
-
-async function revokeSession(sessionId) {
-  const { data: { user } } = await supabase.auth.getUser();
-
-  const { error } = await supabase
-    .from('login_devices')
-    .update({
-      is_active: false,
-      revoked_at: new Date().toISOString(),
-      revoked_by: user.id
-    })
-    .eq('id', sessionId);
-
-  if (error) {
-    alert('فشل الطرد: ' + error.message);
-  } else {
-    alert('تم طرد المستخدم من هذا الجهاز.');
   }
 }
 
