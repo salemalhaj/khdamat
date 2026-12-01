@@ -1491,10 +1491,6 @@ function openChat(userId, userName, permission) {
     currentChatUserName = userName;
     currentChatPermission = permission;
 
-    // ✅ إعادة تعيين علامة الرسم عند تغيير المحادثة
-    var chatBox = document.getElementById('chat-messages');
-    if (chatBox) delete chatBox.dataset.rendered;
-
     if (!permission) {
         _supabase.from('chat_permissions').select('*')
             .or('and(client_id.eq.' + currentUser.id + ',provider_id.eq.' + userId + '),and(client_id.eq.' + userId + ',provider_id.eq.' + currentUser.id + ')')
@@ -1645,11 +1641,6 @@ function renderChatMessagesHTML(messages, box) {
     var html = '';
     var lastDate = null;
     
-    // ✅ نسجّل حالة التمرير قبل إعادة البناء
-    var wasNearBottom = (box.scrollHeight - box.scrollTop - box.clientHeight) < 150;
-    var prevScrollTop = box.scrollTop;
-    var isFirstRender = !box.dataset.rendered;
-    
     var unreadIds = messages.filter(function(m) { return m.sender_id === currentChatUserId && !m.read_at; }).map(function(m) { return m.id; });
     if (unreadIds.length > 0) {
         _supabase.from('messages').update({ read_at: new Date().toISOString() }).in('id', unreadIds).then(function() {});
@@ -1665,16 +1656,7 @@ function renderChatMessagesHTML(messages, box) {
     });
 
     box.innerHTML = html || '<p style="text-align:center; color:#999; font-size:12px;">لا توجد رسائل سابقة.</p>';
-    
-    // ✅ التمرير الذكي
-    if (isFirstRender) {
-        box.scrollTop = box.scrollHeight;   // أول فتح — للأسفل
-        box.dataset.rendered = '1';
-    } else if (wasNearBottom) {
-        box.scrollTop = box.scrollHeight;   // رسالة جديدة + أنت في الأسفل → الحَق
-    } else {
-        box.scrollTop = prevScrollTop;      // تقرأ رسائل قديمة → ابقَ مكانك
-    }
+    box.scrollTop = box.scrollHeight;
 }
 
 function renderChatBubble(m, allMessages) {

@@ -128,30 +128,6 @@
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-    
-    <!-- ✅ NEW: معالجة روابط المصادقة (تأكيد البريد / استعادة كلمة المرور) قبل تحميل التطبيق -->
-    <script>
-    (function() {
-        var hasAuthParams = 
-            window.location.hash.indexOf('access_token') !== -1 ||
-            window.location.hash.indexOf('error') !== -1 ||
-            window.location.hash.indexOf('type=recovery') !== -1 ||
-            new URLSearchParams(window.location.search).has('code') ||
-            new URLSearchParams(window.location.search).get('reset') === '1';
-        
-        if (hasAuthParams) {
-            var auth = document.getElementById('auth-container');
-            if (auth) {
-                auth.innerHTML = '<div style="text-align:center; padding:60px 20px; min-height:60vh; display:flex; flex-direction:column; justify-content:center; align-items:center;">' +
-                    '<i class="fa-solid fa-spinner fa-spin" style="font-size:48px; color:#1e7d22; margin-bottom:20px;"></i>' +
-                    '<p style="color:#1e7d22; font-size:16px; font-weight:bold;">⏳ جاري التحقق من الرابط...</p>' +
-                    '<p style="color:#666; font-size:13px; margin-top:8px;">يرجى الانتظار قليلاً</p>' +
-                    '</div>';
-            }
-        }
-    })();
-    </script>
-    
     <script src="app.js"></script>
 
     <!-- ✅ NEW: تسجيل الـ Service Worker لتثبيت التطبيق -->
