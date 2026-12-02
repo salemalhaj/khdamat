@@ -3636,38 +3636,12 @@ function checkSession() {
             });
         }
     });
-
-    // ✅ استماع لحدث استعادة كلمة المرور
-  _supabase.auth.onAuthStateChange(function(event, session) {
-    // ✅ معالجة إعادة تعيين كلمة المرور
-    if (event === 'PASSWORD_RECOVERY') {
-        setTimeout(function() { showForcedPasswordChange(); }, 500);
-    }
-    
-    // ✅ [جديد] معالجة تأكيد البريد الإلكتروني
-    if (event === 'SIGNED_IN' && session) {
-        // التحقق من وجود token في الرابط (للتأكد من أن هذا تأكيد بريد وليس دخول عادي)
-        var hash = window.location.hash;
-        if (hash.includes('access_token') || hash.includes('type=signup')) {
-            setTimeout(function() {
-                Swal.fire({
-                    title: '🎉 تم تأكيد حسابك!',
-                    text: 'يمكنك الآن تسجيل الدخول.',
-                    icon: 'success',
-                    confirmButtonText: 'حسناً'
-                }).then(function() {
-                    // تنظيف الرابط وإعادة التوجيه إلى صفحة الدخول
-                    window.location.href = window.location.origin + window.location.pathname;
-                });
-            }, 500);
-        }
-    }
-});
+}
 
 // ================= 16. التشغيل النهائي =================
 document.addEventListener('DOMContentLoaded', function() {
     var savedTheme = localStorage.getItem('theme') || 'light';
-        // إجبار نوافذ التنبيه على الظهور فوق المحادثة
+    // إجبار نوافذ التنبيه على الظهور فوق المحادثة
     var swalStyle = document.createElement('style');
     swalStyle.innerHTML = '.swal2-container { z-index: 999999 !important; }';
     document.head.appendChild(swalStyle);
@@ -3744,22 +3718,20 @@ document.addEventListener('DOMContentLoaded', function() {
 });
 
 // ============================================================
-// ✅ معالجة عامة لتأكيد البريد الإلكتروني (يعمل مع أي رابط)
+// ✅ معالجة تأكيد البريد الإلكتروني (نسخة واحدة فقط)
 // ============================================================
 _supabase.auth.onAuthStateChange(function(event, session) {
-    // 1. معالجة إعادة تعيين كلمة المرور (الموجود مسبقاً)
+    // 1. معالجة إعادة تعيين كلمة المرور
     if (event === 'PASSWORD_RECOVERY') {
         setTimeout(function() { showForcedPasswordChange(); }, 500);
     }
     
-    // 2. ✅ معالجة تأكيد البريد الإلكتروني (جديد)
+    // 2. معالجة تأكيد البريد الإلكتروني
     if (event === 'SIGNED_IN' && session) {
-        // التحقق من وجود token في الرابط (للتأكد من أن هذا تأكيد بريد)
         var hash = window.location.hash;
         var search = window.location.search;
         
         if (hash.includes('access_token') || search.includes('access_token') || hash.includes('type=signup')) {
-            // إظهار رسالة نجاح
             setTimeout(function() {
                 Swal.fire({
                     title: '🎉 تم تأكيد حسابك!',
@@ -3767,7 +3739,6 @@ _supabase.auth.onAuthStateChange(function(event, session) {
                     icon: 'success',
                     confirmButtonText: 'حسناً'
                 }).then(function() {
-                    // تنظيف الرابط (إزالة الـ token) وإعادة التوجيه إلى الصفحة الرئيسية
                     window.location.href = window.location.origin + window.location.pathname;
                 });
             }, 500);
