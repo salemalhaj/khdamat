@@ -3742,3 +3742,35 @@ document.addEventListener('DOMContentLoaded', function() {
     var btnNotif = document.getElementById('btn-notifications');
     if (btnNotif) btnNotif.addEventListener('click', showNotifications);
 });
+
+// ============================================================
+// ✅ معالجة عامة لتأكيد البريد الإلكتروني (يعمل مع أي رابط)
+// ============================================================
+_supabase.auth.onAuthStateChange(function(event, session) {
+    // 1. معالجة إعادة تعيين كلمة المرور (الموجود مسبقاً)
+    if (event === 'PASSWORD_RECOVERY') {
+        setTimeout(function() { showForcedPasswordChange(); }, 500);
+    }
+    
+    // 2. ✅ معالجة تأكيد البريد الإلكتروني (جديد)
+    if (event === 'SIGNED_IN' && session) {
+        // التحقق من وجود token في الرابط (للتأكد من أن هذا تأكيد بريد)
+        var hash = window.location.hash;
+        var search = window.location.search;
+        
+        if (hash.includes('access_token') || search.includes('access_token') || hash.includes('type=signup')) {
+            // إظهار رسالة نجاح
+            setTimeout(function() {
+                Swal.fire({
+                    title: '🎉 تم تأكيد حسابك!',
+                    text: 'يمكنك الآن تسجيل الدخول.',
+                    icon: 'success',
+                    confirmButtonText: 'حسناً'
+                }).then(function() {
+                    // تنظيف الرابط (إزالة الـ token) وإعادة التوجيه إلى الصفحة الرئيسية
+                    window.location.href = window.location.origin + window.location.pathname;
+                });
+            }, 500);
+        }
+    }
+});
