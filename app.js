@@ -3717,4 +3717,3 @@ document.addEventListener('DOMContentLoaded', function() {
     var btnNotif = document.getElementById('btn-notifications');
     if (btnNotif) btnNotif.addEventListener('click', showNotifications);
 });
-
