@@ -24,42 +24,6 @@ var translations = {
         branch: "الفرع", iban: "رقم الحساب الدولي (IBAN)", acc_num: "رقم الحساب",
         send: "إرسال", transfer_note: "حول فوراً عبر رقم هاتف المستخدم.",
         search: "بحث", transfer_now: "تحويل الآن", 
-
-function deleteMyService(serviceId) {
-    Swal.fire({
-        title: 'حذف خدمتك؟',
-        text: 'هل أنت متأكد من حذف هذه الخدمة نهائياً؟ (لا يمكن التراجع)',
-        icon: 'warning',
-        showCancelButton: true,
-        confirmButtonText: 'نعم، احذف',
-        cancelButtonText: 'إلغاء',
-        confirmButtonColor: '#e74c3c'
-    }).then(function(r) {
-        if (!r.isConfirmed) return;
-        
-        Swal.fire({ title: 'جاري الحذف...', didOpen: function() { Swal.showLoading(); } });
-        
-        _supabase.from('services').select('provider_id').eq('id', serviceId).maybeSingle().then(function(checkRes) {
-            if (checkRes.error || !checkRes.data) {
-                return Swal.fire('خطأ', 'لم يتم العثور على الخدمة.', 'error');
-            }
-            if (checkRes.data.provider_id !== currentUser.id) {
-                return Swal.fire('خطأ', 'لا يمكنك حذف خدمة لا تخصك.', 'error');
-            }
-            
-            _supabase.from('services').delete().eq('id', serviceId).then(function(res) {
-                if (res.error) {
-                    return Swal.fire('خطأ', res.error.message, 'error');
-                }
-                Swal.fire('تم', 'تم حذف الخدمة بنجاح.', 'success').then(function() {
-                    if (typeof renderMyServices === 'function') renderMyServices();
-                    if (typeof navTo === 'function') navTo('services');
-                });
-            });
-        }).catch(handleError);
-    });
-}
-
         s_title: "الخدمات",
         new_service: "خدمة جديدة", status: "الحالة", approved: "معتمدة",
         pending: "قيد المراجعة", rejected: "مرفوضة", no_services: "لا يوجد خدمات.",
@@ -1491,6 +1455,41 @@ function showAddService() {
                 });
             } else { processService(''); }
         }
+    });
+}
+
+function deleteMyService(serviceId) {
+    Swal.fire({
+        title: 'حذف خدمتك؟',
+        text: 'هل أنت متأكد من حذف هذه الخدمة نهائياً؟ (لا يمكن التراجع)',
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonText: 'نعم، احذف',
+        cancelButtonText: 'إلغاء',
+        confirmButtonColor: '#e74c3c'
+    }).then(function(r) {
+        if (!r.isConfirmed) return;
+        
+        Swal.fire({ title: 'جاري الحذف...', didOpen: function() { Swal.showLoading(); } });
+        
+        _supabase.from('services').select('provider_id').eq('id', serviceId).maybeSingle().then(function(checkRes) {
+            if (checkRes.error || !checkRes.data) {
+                return Swal.fire('خطأ', 'لم يتم العثور على الخدمة.', 'error');
+            }
+            if (checkRes.data.provider_id !== currentUser.id) {
+                return Swal.fire('خطأ', 'لا يمكنك حذف خدمة لا تخصك.', 'error');
+            }
+            
+            _supabase.from('services').delete().eq('id', serviceId).then(function(res) {
+                if (res.error) {
+                    return Swal.fire('خطأ', res.error.message, 'error');
+                }
+                Swal.fire('تم', 'تم حذف الخدمة بنجاح.', 'success').then(function() {
+                    if (typeof renderMyServices === 'function') renderMyServices();
+                    if (typeof navTo === 'function') navTo('services');
+                });
+            });
+        }).catch(handleError);
     });
 }
 
