@@ -23,7 +23,44 @@ var translations = {
         confirm: "تأكيد", bank: "المصرف", name: "الاسم", account: "الحساب",
         branch: "الفرع", iban: "رقم الحساب الدولي (IBAN)", acc_num: "رقم الحساب",
         send: "إرسال", transfer_note: "حول فوراً عبر رقم هاتف المستخدم.",
-        search: "بحث", transfer_now: "تحويل الآن", services_title: "الخدمات",
+        search: "بحث", transfer_now: "تحويل الآن", 
+
+function deleteMyService(serviceId) {
+    Swal.fire({
+        title: 'حذف خدمتك؟',
+        text: 'هل أنت متأكد من حذف هذه الخدمة نهائياً؟ (لا يمكن التراجع)',
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonText: 'نعم، احذف',
+        cancelButtonText: 'إلغاء',
+        confirmButtonColor: '#e74c3c'
+    }).then(function(r) {
+        if (!r.isConfirmed) return;
+        
+        Swal.fire({ title: 'جاري الحذف...', didOpen: function() { Swal.showLoading(); } });
+        
+        _supabase.from('services').select('provider_id').eq('id', serviceId).maybeSingle().then(function(checkRes) {
+            if (checkRes.error || !checkRes.data) {
+                return Swal.fire('خطأ', 'لم يتم العثور على الخدمة.', 'error');
+            }
+            if (checkRes.data.provider_id !== currentUser.id) {
+                return Swal.fire('خطأ', 'لا يمكنك حذف خدمة لا تخصك.', 'error');
+            }
+            
+            _supabase.from('services').delete().eq('id', serviceId).then(function(res) {
+                if (res.error) {
+                    return Swal.fire('خطأ', res.error.message, 'error');
+                }
+                Swal.fire('تم', 'تم حذف الخدمة بنجاح.', 'success').then(function() {
+                    if (typeof renderMyServices === 'function') renderMyServices();
+                    if (typeof navTo === 'function') navTo('services');
+                });
+            });
+        }).catch(handleError);
+    });
+}
+
+        s_title: "الخدمات",
         new_service: "خدمة جديدة", status: "الحالة", approved: "معتمدة",
         pending: "قيد المراجعة", rejected: "مرفوضة", no_services: "لا يوجد خدمات.",
         no_services_avail: "لا يوجد خدمات متاحة.", request: "طلب",
@@ -1392,7 +1429,21 @@ function renderServices() {
             if (res.data && res.data.length > 0) {
                 for (var i = 0; i < res.data.length; i++) {
                     var s = res.data[i];
-                    c += '<div class="card" style="padding:15px; margin-bottom:10px;">' + (s.image_url ? '<img src="' + escHtml(s.image_url) + '" style="width:100%; height:120px; object-fit:cover; border-radius:8px; margin-bottom:10px;">' : '') + '<strong>' + escHtml(s.title) + '</strong> - ' + escHtml(s.price) + ' ' + t('currency') + '<p style="font-size:12px; color:var(--text-muted);">' + t('status') + ': ' + (s.status === 'approved' ? '✅ ' + t('approved') : (s.status === 'pending' ? '⏳ ' + t('pending') : '❌ ' + t('rejected'))) + '</p></div>';
+                    
+                    // ✅ تحديد لون الحالة
+                    var statusColor = s.status === 'approved' ? '#27ae60' : (s.status === 'pending' ? '#f39c12' : '#e74c3c');
+                    var statusText = s.status === 'approved' ? '✅ ' + t('approved') : (s.status === 'pending' ? '⏳ ' + t('pending') : '❌ ' + t('rejected'));
+                    
+                    c += '<div class="card" style="padding:15px; margin-bottom:10px; border-right:4px solid ' + statusColor + ';">' +
+                        (s.image_url ? '<img src="' + escHtml(s.image_url) + '" style="width:100%; height:120px; object-fit:cover; border-radius:8px; margin-bottom:10px;">' : '') +
+                        '<strong>' + escHtml(s.title) + '</strong> - ' + escHtml(s.price) + ' ' + t('currency') +
+                        '<p style="font-size:12px; color:var(--text-muted);">' + t('status') + ': ' + statusText + '</p>' +
+                        
+                        // ✅ زر الحذف (للمزود)
+                        '<button class="btn btn-danger btn-sm" onclick="deleteMyService(\'' + escJs(s.id) + '\')" style="margin-top:8px; font-size:11px; padding:5px 10px;">' +
+                            '<i class="fa-solid fa-trash"></i> حذف' +
+                        '</button>' +
+                    '</div>';
                 }
             } else {
                 c += '<div class="card"><p style="text-align:center;">' + t('no_services') + '</p></div>';
@@ -3671,3 +3722,4 @@ document.addEventListener('DOMContentLoaded', function() {
     var btnNotif = document.getElementById('btn-notifications');
     if (btnNotif) btnNotif.addEventListener('click', showNotifications);
 });
+
