@@ -3723,29 +3723,53 @@ document.addEventListener('DOMContentLoaded', function() {
 // ============================================================
 // ✅ معالجة تأكيد البريد الإلكتروني (يدعم token_hash)
 // ============================================================
-_supabase.auth.onAuthStateChange(function(event, session) {
-    // 1. معالجة إعادة تعيين كلمة المرور
-    if (event === 'PASSWORD_RECOVERY') {
-        setTimeout(function() { showForcedPasswordChange(); }, 500);
-    }
-    
-    // 2. معالجة تأكيد البريد الإلكتروني (النسخة الجديدة)
-    if (event === 'SIGNED_IN' && session) {
-        var urlParams = new URLSearchParams(window.location.search);
-        
-        // التحقق من وجود token_hash (الطريقة الجديدة من Supabase)
-        if (urlParams.get('token_hash') && urlParams.get('type') === 'signup') {
-            setTimeout(function() {
+// ============================================================
+// ✅ معالجة تأكيد البريد الإلكتروني (token_hash)
+// ============================================================
+(function handleEmailConfirmation() {
+    var urlParams = new URLSearchParams(window.location.search);
+    var tokenHash = urlParams.get('token_hash');
+    var type = urlParams.get('type');
+
+    // التحقق من وجود token_hash و type=signup
+    if (tokenHash && type === 'signup') {
+        // إظهار رسالة تحميل
+        Swal.fire({
+            title: 'جاري تأكيد الحساب...',
+            allowOutsideClick: false,
+            didOpen: function() { Swal.showLoading(); }
+        });
+
+        // ✅ استدعاء Supabase لتأكيد الحساب باستخدام token_hash
+        _supabase.auth.verifyOtp({
+            token_hash: tokenHash,
+            type: 'signup'
+        }).then(function(res) {
+            if (res.error) {
+                // ❌ فشل التأكيد
+                Swal.fire({
+                    title: '❌ فشل التأكيد',
+                    text: res.error.message || 'انتهت صلاحية الرابط أو حدث خطأ.',
+                    icon: 'error',
+                    confirmButtonText: 'حسناً'
+                }).then(function() {
+                    window.location.href = window.location.origin + window.location.pathname;
+                });
+            } else {
+                // ✅ تم التأكيد بنجاح
                 Swal.fire({
                     title: '🎉 تم تأكيد حسابك!',
                     text: 'يمكنك الآن تسجيل الدخول.',
                     icon: 'success',
                     confirmButtonText: 'حسناً'
                 }).then(function() {
-                    // تنظيف الرابط وإعادة التوجيه إلى صفحة الدخول
+                    // تنظيف الرابط وإعادة التوجيه إلى الصفحة الرئيسية (بدون token_hash)
                     window.location.href = window.location.origin + window.location.pathname;
                 });
-            }, 500);
-        }
+            }
+        }).catch(function(err) {
+            console.error('[email confirm]', err);
+            Swal.fire('خطأ', 'حدث خطأ أثناء التأكيد.', 'error');
+        });
     }
-});
+})();
