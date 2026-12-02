@@ -1,4 +1,4 @@
-const CACHE_NAME = 'khdamat-v17';  // ← رقم جديد لإجبار التحديث
+const CACHE_NAME = 'khdamat-v18';  // ← رقم جديد لإجبار التحديث
 const STATIC_ASSETS = [
     './style.css',
     './cards.js'
@@ -27,12 +27,14 @@ self.addEventListener('fetch', event => {
     // ✅ 1. لا تعترض أي طلب غير GET
     if (event.request.method !== 'GET') return;
     
-    // ✅ 2. لا تعترض طلبات المصادقة (روابط التأكيد / الاستعادة)
-    if (url.searchParams.has('code') || 
-        url.searchParams.has('error') ||
-        url.searchParams.has('reset') ||
-        url.hash.includes('access_token')) {
-        return;
+    // ✅ 2. تجاهل طلبات التأكيد (access_token) أو إعادة تعيين كلمة المرور
+    if (url.searchParams.has('access_token') || 
+        url.hash.includes('access_token') || 
+        url.searchParams.has('type=signup') || 
+        url.searchParams.has('code') || 
+        url.searchParams.has('error') || 
+        url.searchParams.has('reset')) {
+        return; // اترك المتصفح يتعامل معها مباشرة (بدون شاشة بداية PWA)
     }
     
     // ✅ 3. HTML و JS — Network-First (الشبكة أولاً)
