@@ -3743,3 +3743,51 @@ document.addEventListener('DOMContentLoaded', function() {
     if (btnNotif) btnNotif.addEventListener('click', showNotifications);
 });
 
+// ============================================================
+// ✅ معالجة العودة من رابط تأكيد البريد
+// ============================================================
+(function handleEmailConfirmation() {
+    // التحقق من وجود token في الرابط (بعد العودة من البريد)
+    var hash = window.location.hash;
+    var search = window.location.search;
+    
+    if (hash.includes('access_token') || search.includes('access_token')) {
+        // إظهار رسالة تحميل
+        Swal.fire({
+            title: 'جاري تأكيد الحساب...',
+            allowOutsideClick: false,
+            didOpen: function() { Swal.showLoading(); }
+        });
+        
+        // انتظار Supabase لمعالجة الجلسة
+        setTimeout(function() {
+            _supabase.auth.getSession().then(function(res) {
+                if (res.data && res.data.session) {
+                    // ✅ تم التأكيد بنجاح
+                    Swal.fire({
+                        title: '🎉 تم تأكيد حسابك!',
+                        text: 'يمكنك الآن تسجيل الدخول.',
+                        icon: 'success',
+                        confirmButtonText: 'حسناً'
+                    }).then(function() {
+                        // تنظيف الرابط وإعادة التوجيه إلى صفحة الدخول
+                        window.location.href = window.location.origin + window.location.pathname;
+                    });
+                } else {
+                    // ❌ فشل التأكيد
+                    Swal.fire({
+                        title: '❌ فشل التأكيد',
+                        text: 'انتهت صلاحية الرابط أو حدث خطأ. يرجى طلب رابط جديد.',
+                        icon: 'error',
+                        confirmButtonText: 'حسناً'
+                    }).then(function() {
+                        window.location.href = window.location.origin + window.location.pathname;
+                    });
+                }
+            }).catch(function(err) {
+                console.error('[email confirm]', err);
+                Swal.fire('خطأ', 'حدث خطأ أثناء التأكيد.', 'error');
+            });
+        }, 1000); // انتظار ثانية واحدة لمعالجة الجلسة
+    }
+})();
