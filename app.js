@@ -1393,8 +1393,6 @@ function renderServices() {
             if (res.data && res.data.length > 0) {
                 for (var i = 0; i < res.data.length; i++) {
                     var s = res.data[i];
-                    
-                    // ✅ تحديد لون الحالة
                     var statusColor = s.status === 'approved' ? '#27ae60' : (s.status === 'pending' ? '#f39c12' : '#e74c3c');
                     var statusText = s.status === 'approved' ? '✅ ' + t('approved') : (s.status === 'pending' ? '⏳ ' + t('pending') : '❌ ' + t('rejected'));
                     
@@ -1402,9 +1400,7 @@ function renderServices() {
                         (s.image_url ? '<img src="' + escHtml(s.image_url) + '" style="width:100%; height:120px; object-fit:cover; border-radius:8px; margin-bottom:10px;">' : '') +
                         '<strong>' + escHtml(s.title) + '</strong> - ' + escHtml(s.price) + ' ' + t('currency') +
                         '<p style="font-size:12px; color:var(--text-muted);">' + t('status') + ': ' + statusText + '</p>' +
-                        
-                        // ✅ زر الحذف (للمزود)
-                        '<button class="btn btn-danger btn-sm" onclick="deleteMyService(\'' + escJs(s.id) + '\')" style="margin-top:8px; font-size:11px; padding:5px 10px;">' +
+                        '<button class="btn btn-danger btn-sm" onclick="deleteService(\'' + escJs(s.id) + '\')" style="margin-top:8px; font-size:11px; padding:5px 10px;">' +
                             '<i class="fa-solid fa-trash"></i> حذف' +
                         '</button>' +
                     '</div>';
@@ -1458,7 +1454,7 @@ function showAddService() {
     });
 }
 
-function deleteMyService(serviceId) {
+function deleteService(serviceId) {
     Swal.fire({
         title: 'حذف خدمتك؟',
         text: 'هل أنت متأكد من حذف هذه الخدمة نهائياً؟ (لا يمكن التراجع)',
@@ -1485,7 +1481,7 @@ function deleteMyService(serviceId) {
                     return Swal.fire('خطأ', res.error.message, 'error');
                 }
                 Swal.fire('تم', 'تم حذف الخدمة بنجاح.', 'success').then(function() {
-                    if (typeof renderMyServices === 'function') renderMyServices();
+                    if (typeof renderServices === 'function') renderServices();
                     if (typeof navTo === 'function') navTo('services');
                 });
             });
