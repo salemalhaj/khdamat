@@ -3683,47 +3683,6 @@ document.addEventListener('DOMContentLoaded', function() {
             });
         }, 800);
     }
-    
-        // ✅ فحص رابط تأكيد البريد الإلكتروني
-    (function handleEmailConfirmation() {
-        var hash = window.location.hash;
-        var search = window.location.search;
-        
-        if (hash.includes('access_token') || search.includes('access_token')) {
-            Swal.fire({
-                title: 'جاري تأكيد الحساب...',
-                allowOutsideClick: false,
-                didOpen: function() { Swal.showLoading(); }
-            });
-            
-            setTimeout(function() {
-                _supabase.auth.getSession().then(function(res) {
-                    if (res.data && res.data.session) {
-                        Swal.fire({
-                            title: '🎉 تم تأكيد حسابك!',
-                            text: 'يمكنك الآن تسجيل الدخول.',
-                            icon: 'success',
-                            confirmButtonText: 'حسناً'
-                        }).then(function() {
-                            window.location.href = window.location.origin + window.location.pathname;
-                        });
-                    } else {
-                        Swal.fire({
-                            title: '❌ فشل التأكيد',
-                            text: 'انتهت صلاحية الرابط أو حدث خطأ. يرجى طلب رابط جديد.',
-                            icon: 'error',
-                            confirmButtonText: 'حسناً'
-                        }).then(function() {
-                            window.location.href = window.location.origin + window.location.pathname;
-                        });
-                    }
-                }).catch(function(err) {
-                    console.error('[email confirm]', err);
-                    Swal.fire('خطأ', 'حدث خطأ أثناء التأكيد.', 'error');
-                });
-            }, 1000);
-        }
-    })();
 
     // تمرير أفقي للشريط السفلي
     var navItemEl = document.querySelector('.nav-item');
