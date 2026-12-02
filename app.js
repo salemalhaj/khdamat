@@ -411,6 +411,7 @@ async function doSignup() {
     try {
         Swal.fire({ title: 'جاري التحقق من الجهاز...', allowOutsideClick: false, didOpen: function() { Swal.showLoading(); } });
         
+        // ✅ 1. فصل البصمة لاستخدام الجزء الثابت (HardwareHash)
         var fullFingerprint = await getDeviceFingerprint();
         var fingerprintParts = fullFingerprint.split('::');
         var hardwareHash = fingerprintParts.length > 1 ? fingerprintParts[1] : fullFingerprint;
@@ -419,6 +420,7 @@ async function doSignup() {
         var browserInfo = getBrowserInfo();
 
         try {
+            // ✅ 2. الفحص باستخدام الـ hardwareHash فقط
             var checkRes = await _supabase.rpc('check_device_registered', { p_fingerprint: hardwareHash });
             if (!checkRes.error && checkRes.data && checkRes.data.registered) {
                 var registeredEmail = checkRes.data.email || 'بريد آخر';
@@ -436,20 +438,12 @@ async function doSignup() {
         } catch(checkErr) { console.warn('[device check]', checkErr); }
 
         Swal.fire({ title: t('creating'), allowOutsideClick: false, didOpen: function() { Swal.showLoading(); } });
-        
-        // ✅ الرابط الصريح الكامل (بدلاً من window.location.origin)
-        var res = await _supabase.auth.signUp({ 
-            email: e, 
-            password: pw, 
-            options: { 
-                data: { full_name: n, role: r, phone: p },
-                emailRedirectTo: 'https://salemalhaj.github.io/khdamat/'
-            } 
-        });
+        var res = await _supabase.auth.signUp({ email: e, password: pw, options: { data: { full_name: n, role: r, phone: p } } });
         if (res.error) return Swal.fire(t('error'), res.error.message, 'error');
 
         if (res.data && res.data.user) {
             try {
+                // ✅ 3. الحفظ باستخدام الـ hardwareHash فقط
                 await _supabase.rpc('register_device', {
                     p_fingerprint: hardwareHash, p_email: e,
                     p_user_id: res.data.user.id, p_ip: ipAddress, p_browser_info: browserInfo
@@ -2661,7 +2655,7 @@ function loadAdminEscrow() {
                     html += '<td style="padding:8px; font-weight:bold; color:var(--primary);">' + pr.amount + ' د.ل</td>';
                     html += '<td style="padding:8px;">' + escHtml(names[pr.client_id] || 'غير معروف') + '</td>';
                     html += '<td style="padding:8px;">' + escHtml(names[pr.provider_id] || 'غير معروف') + '</td>';
-                    html += '<td style="padding:8px; color:#f39c12; font-weight:bold;">?? محجوز</td>';
+                    html += '<td style="padding:8px; color:#f39c12; font-weight:bold;">🔒 محجوز</td>';
                     html += '</tr>';
                 });
                 
@@ -3638,31 +3632,12 @@ function checkSession() {
     });
 
     // ✅ استماع لحدث استعادة كلمة المرور
-  _supabase.auth.onAuthStateChange(function(event, session) {
-    // ✅ معالجة إعادة تعيين كلمة المرور
-    if (event === 'PASSWORD_RECOVERY') {
-        setTimeout(function() { showForcedPasswordChange(); }, 500);
-    }
-    
-    // ✅ [جديد] معالجة تأكيد البريد الإلكتروني
-    if (event === 'SIGNED_IN' && session) {
-        // التحقق من وجود token في الرابط (للتأكد من أن هذا تأكيد بريد وليس دخول عادي)
-        var hash = window.location.hash;
-        if (hash.includes('access_token') || hash.includes('type=signup')) {
-            setTimeout(function() {
-                Swal.fire({
-                    title: '🎉 تم تأكيد حسابك!',
-                    text: 'يمكنك الآن تسجيل الدخول.',
-                    icon: 'success',
-                    confirmButtonText: 'حسناً'
-                }).then(function() {
-                    // تنظيف الرابط وإعادة التوجيه إلى صفحة الدخول
-                    window.location.href = window.location.origin + window.location.pathname;
-                });
-            }, 500);
+    _supabase.auth.onAuthStateChange(function(event, session) {
+        if (event === 'PASSWORD_RECOVERY') {
+            setTimeout(function() { showForcedPasswordChange(); }, 500);
         }
-    }
-});
+    });
+}
 
 // ================= 16. التشغيل النهائي =================
 document.addEventListener('DOMContentLoaded', function() {
@@ -3743,34 +3718,3 @@ document.addEventListener('DOMContentLoaded', function() {
     if (btnNotif) btnNotif.addEventListener('click', showNotifications);
 });
 
-// ============================================================
-// ✅ معالجة عامة لتأكيد البريد الإلكتروني (يعمل مع أي رابط)
-// ============================================================
-_supabase.auth.onAuthStateChange(function(event, session) {
-    // 1. معالجة إعادة تعيين كلمة المرور (الموجود مسبقاً)
-    if (event === 'PASSWORD_RECOVERY') {
-        setTimeout(function() { showForcedPasswordChange(); }, 500);
-    }
-    
-    // 2. ✅ معالجة تأكيد البريد الإلكتروني (جديد)
-    if (event === 'SIGNED_IN' && session) {
-        // التحقق من وجود token في الرابط (للتأكد من أن هذا تأكيد بريد)
-        var hash = window.location.hash;
-        var search = window.location.search;
-        
-        if (hash.includes('access_token') || search.includes('access_token') || hash.includes('type=signup')) {
-            // إظهار رسالة نجاح
-            setTimeout(function() {
-                Swal.fire({
-                    title: '🎉 تم تأكيد حسابك!',
-                    text: 'يمكنك الآن تسجيل الدخول.',
-                    icon: 'success',
-                    confirmButtonText: 'حسناً'
-                }).then(function() {
-                    // تنظيف الرابط (إزالة الـ token) وإعادة التوجيه إلى الصفحة الرئيسية
-                    window.location.href = window.location.origin + window.location.pathname;
-                });
-            }, 500);
-        }
-    }
-});
