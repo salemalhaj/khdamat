@@ -3720,18 +3720,21 @@ document.addEventListener('DOMContentLoaded', function() {
 // ============================================================
 // ✅ معالجة تأكيد البريد الإلكتروني (نسخة واحدة فقط)
 // ============================================================
+// ============================================================
+// ✅ معالجة تأكيد البريد الإلكتروني (يدعم token_hash)
+// ============================================================
 _supabase.auth.onAuthStateChange(function(event, session) {
     // 1. معالجة إعادة تعيين كلمة المرور
     if (event === 'PASSWORD_RECOVERY') {
         setTimeout(function() { showForcedPasswordChange(); }, 500);
     }
     
-    // 2. معالجة تأكيد البريد الإلكتروني
+    // 2. معالجة تأكيد البريد الإلكتروني (النسخة الجديدة)
     if (event === 'SIGNED_IN' && session) {
-        var hash = window.location.hash;
-        var search = window.location.search;
+        var urlParams = new URLSearchParams(window.location.search);
         
-        if (hash.includes('access_token') || search.includes('access_token') || hash.includes('type=signup')) {
+        // التحقق من وجود token_hash (الطريقة الجديدة من Supabase)
+        if (urlParams.get('token_hash') && urlParams.get('type') === 'signup') {
             setTimeout(function() {
                 Swal.fire({
                     title: '🎉 تم تأكيد حسابك!',
@@ -3739,6 +3742,7 @@ _supabase.auth.onAuthStateChange(function(event, session) {
                     icon: 'success',
                     confirmButtonText: 'حسناً'
                 }).then(function() {
+                    // تنظيف الرابط وإعادة التوجيه إلى صفحة الدخول
                     window.location.href = window.location.origin + window.location.pathname;
                 });
             }, 500);
