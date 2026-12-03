@@ -3,7 +3,6 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <!-- ✅ لون شريط الحالة في الهاتف (يأخذ لون التطبيق الأخضر) -->
     <meta name="theme-color" content="#1e7d22">
     <title>منصة خدمات - Khdamat</title>
     <script>
@@ -14,8 +13,6 @@
     </script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="style.css">
-    
-    <!-- ✅ ربط ملف التطبيق (Manifest) -->
     <link rel="manifest" href="manifest.json">
 </head>
 <body>
@@ -27,14 +24,13 @@
                     <button class="theme-toggle" id="btn-lang-top" style="background:var(--primary);"><i class="fa-solid fa-language"></i></button>
                     <button class="theme-toggle" id="btn-theme-top" style="background:var(--primary);"><i class="fa-solid fa-moon"></i></button>
                 </div>
-                <img src="73a4c087-8b39-4c4b-939e-ec4941fdb542%20(1).png" alt="Logo" class="logo-img" onerror="this.src='https://cdn-icons-png.flaticon.com/512/3135/3135715.png'">
+                <img src="logo.png" alt="Logo" class="logo-img" onerror="this.src='https://cdn-icons-png.flaticon.com/512/3135/3135715.png'">
                 <h2 style="color:var(--primary); margin-bottom:5px;" data-i18n="app_name">منصة خدمات</h2>
                 <p style="color:var(--text-muted); font-size:13px; margin-bottom:20px;" data-i18n="login_title">سجل دخولك</p>
                 <input type="email" id="login-email" data-i18n-placeholder="email" placeholder="البريد الإلكتروني">
                 <input type="password" id="login-password" data-i18n-placeholder="password" placeholder="كلمة المرور">
                 <button class="btn btn-primary" id="btn-do-login" data-i18n="login_btn">دخول</button>
                 
-                <!-- ✅ NEW: روابط الاستعادة -->
                 <div style="display:flex; justify-content:space-between; margin-top:10px; gap:10px;">
                     <a href="#" id="link-forgot-password" style="color:var(--primary); font-size:13px; font-weight:bold; text-decoration:none; flex:1; text-align:right;">🔐 نسيت كلمة المرور؟</a>
                     <a href="#" id="link-forgot-email" style="color:var(--accent); font-size:13px; font-weight:bold; text-decoration:none; flex:1; text-align:left;">📧 نسيت بريدك؟</a>
@@ -46,7 +42,7 @@
         </div>
         <div id="signup-screen" class="container hidden" style="margin-top: 30px;">
             <div class="card" style="text-align:center;">
-                <img src="73a4c087-8b39-4c4b-939e-ec4941fdb542%20(1).png" alt="Logo" class="logo-img" onerror="this.src='https://cdn-icons-png.flaticon.com/512/3135/3135715.png'">
+                <img src="logo.png" alt="Logo" class="logo-img" onerror="this.src='https://cdn-icons-png.flaticon.com/512/3135/3135715.png'">
                 <h2 style="color:var(--accent); margin-bottom:15px;" data-i18n="signup_title">حساب جديد</h2>
                 <input type="text" id="signup-name" data-i18n-placeholder="full_name" placeholder="الاسم الكامل">
                 <input type="email" id="signup-email" data-i18n-placeholder="email" placeholder="البريد الإلكتروني">
@@ -56,7 +52,6 @@
                     <option value="user" data-i18n="role_user">صاحب عمل (أطلب خدمة)</option>
                     <option value="provider" data-i18n="role_provider">مزود خدمة (أقدم خدمة)</option>
                 </select>
-                <!-- ✅ NEW: قسم بيانات الاستعادة -->
                 <div class="recovery-section" id="recovery-section">
                     <div class="recovery-header" onclick="toggleRecoverySection()">
                         <span>🔐 بيانات استعادة البريد (اختيارية)</span>
@@ -82,7 +77,7 @@
     <div id="main-app" class="hidden">
         <div class="header">
             <h1>
-                <img src="73a4c087-8b39-4c4b-939e-ec4941fdb542%20(1).png" alt="Logo" class="logo-header" onerror="this.style.display='none'">
+                <img src="logo.png" alt="Logo" class="logo-header" onerror="this.style.display='none'">
                 <span data-i18n="app_name_short">خدمات</span>
             </h1>
             <div style="display:flex; gap:8px; align-items:center;">
@@ -102,10 +97,8 @@
             <div id="page-services" class="page hidden"></div>
             <div id="page-orders" class="page hidden"></div>
             <div id="page-messages" class="page hidden"></div>
-            <!-- ✅ NEW: صفحة أماناتي -->
             <div id="page-escrow" class="page hidden"></div>
             <div id="page-admin" class="page hidden"></div>
-            <!-- ✅ NEW: صفحات المتجر صريحة -->
             <div id="page-cards" class="page hidden"></div>
             <div id="page-cart" class="page hidden"></div>
             <div id="page-my-purchases" class="page hidden"></div>
@@ -116,9 +109,7 @@
             <div class="nav-item" id="nav-wallet" onclick="navTo('wallet')"><i class="fa-solid fa-wallet"></i><span data-i18n="nav_wallet">المحفظة</span></div>
             <div class="nav-item" id="nav-orders" onclick="navTo('orders')"><i class="fa-solid fa-clipboard-list"></i><span data-i18n="nav_orders">طلباتي</span></div>
             <div class="nav-item" id="nav-messages" onclick="navTo('messages')"><i class="fa-solid fa-comments"></i><span data-i18n="nav_messages">الرسائل</span></div>
-            <!-- ✅ NEW: تبويب أماناتي -->
             <div class="nav-item" id="nav-escrow" onclick="navTo('escrow')"><i class="fa-solid fa-lock"></i><span>أماناتي</span></div>
-            <!-- ✅ NEW: المتجر والسلة والمشتريات -->
             <div class="nav-item" id="nav-cards" onclick="navTo('cards')"><i class="fa-solid fa-store"></i><span data-i18n="nav_store">المتجر</span></div>
             <div class="nav-item" id="nav-cart" onclick="navTo('cart')" style="position:relative;"><i class="fa-solid fa-cart-shopping"></i><span data-i18n="nav_cart">السلة</span><span id="cart-badge" class="hidden" style="position:absolute; top:-4px; right:0; background:var(--accent); color:white; font-size:10px; padding:2px 6px; border-radius:10px; font-weight:bold;">0</span></div>
             <div class="nav-item" id="nav-my-purchases" onclick="navTo('my-purchases')"><i class="fa-solid fa-receipt"></i><span data-i18n="nav_purchases">مشترياتي</span></div>
@@ -129,7 +120,6 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     
-    <!-- ✅ NEW: معالجة روابط المصادقة (تأكيد البريد / استعادة كلمة المرور) قبل تحميل التطبيق -->
     <script>
     (function() {
         var hasAuthParams = 
@@ -154,7 +144,6 @@
     
     <script src="app.js"></script>
 
-    <!-- ✅ NEW: تسجيل الـ Service Worker لتثبيت التطبيق -->
     <script>
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', function() {
