@@ -906,6 +906,7 @@ function navTo(page) {
     
     if (page === 'home') renderHome();
     if (page === 'wallet') renderWallet();
+    if (page === 'recharge') renderRecharge();
     if (page === 'services') renderServices();
     if (page === 'orders') renderOrders();
     if (page === 'messages') renderMessages();
@@ -1630,17 +1631,46 @@ function loadAdminRechargeRequests() {
 }
 
 // دوال أزرار الإدارة (التي تنفذ الأكواد في قاعدة البيانات)
+
+// 1. دالة الموافقة (تحويل الطلب إلى قيد المعالجة)
 async function processRechargeRequest(id) {
-    await _supabase.rpc('process_recharge_request', { p_request_id: id });
-    loadAdminRechargeRequests();
+    var res = await _supabase.rpc('process_recharge_request', { p_request_id: id });
+    if (res.error) return Swal.fire('خطأ', res.error.message, 'error');
+    Swal.fire('تم', 'تمت الموافقة، الطلب الآن قيد المعالجة.', 'success');
+    loadAdminRechargeRequests(); // تحديث القائمة
 }
 
+// 2. دالة إتمام التعبئة (تحويل المبلغ المعلق إلى محفظة المدير)
 async function completeRechargeRequest(id) {
     Swal.fire({ title: 'جاري تحويل المبلغ...', allowOutsideClick: false, didOpen: function() { Swal.showLoading(); } });
-    // هنا نرسل ID المدير لنحول له المبلغ (تأكد أن currentUser.id هو ID المدير)
+    
     var res = await _supabase.rpc('complete_recharge_request', { p_request_id: id, p_admin_id: currentUser.id });
-    if(res.error) Swal.fire('خطأ', res.error.message, 'error');
-    else { Swal.fire('تم', 'تمت التعبئة وتحويل المبلغ لمحفظتك.', 'success'); loadAdminRechargeRequests(); }
+    
+    if (res.error) {
+        Swal.fire('خطأ', res.error.message, 'error');
+    } else {
+        Swal.fire('تم', 'تمت التعبئة بنجاح، وانتقل المبلغ إلى محفظتك.', 'success');
+        loadAdminRechargeRequests(); // تحديث القائمة
+    }
+}
+
+// 3. دالة الرفض (إرجاع المبلغ للعميل)
+async function rejectRechargeRequest(id) {
+    var confirm = await Swal.fire({
+        title: 'تأكيد الرفض',
+        text: 'سيتم إلغاء الطلب وإرجاع المبلغ المعلق إلى محفظة العميل. هل أنت متأكد؟',
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonText: 'نعم، ارفض',
+        cancelButtonText: 'تراجع'
+    });
+    if (!confirm.isConfirmed) return;
+
+    var res = await _supabase.rpc('reject_recharge_request', { p_request_id: id });
+    if (res.error) return Swal.fire('خطأ', res.error.message, 'error');
+    
+    Swal.fire('تم', 'تم رفض الطلب وإرجاع المبلغ للعميل.', 'success');
+    loadAdminRechargeRequests(); // تحديث القائمة
 }
 
 function showAddService() {
