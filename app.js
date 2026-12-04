@@ -411,6 +411,7 @@ async function doSignup() {
     try {
         Swal.fire({ title: 'جاري التحقق من الجهاز...', allowOutsideClick: false, didOpen: function() { Swal.showLoading(); } });
         
+        // ✅ 1. فصل البصمة لاستخدام الجزء الثابت (HardwareHash)
         var fullFingerprint = await getDeviceFingerprint();
         var fingerprintParts = fullFingerprint.split('::');
         var hardwareHash = fingerprintParts.length > 1 ? fingerprintParts[1] : fullFingerprint;
@@ -419,6 +420,7 @@ async function doSignup() {
         var browserInfo = getBrowserInfo();
 
         try {
+            // ✅ 2. الفحص باستخدام الـ hardwareHash فقط
             var checkRes = await _supabase.rpc('check_device_registered', { p_fingerprint: hardwareHash });
             if (!checkRes.error && checkRes.data && checkRes.data.registered) {
                 var registeredEmail = checkRes.data.email || 'بريد آخر';
@@ -436,20 +438,12 @@ async function doSignup() {
         } catch(checkErr) { console.warn('[device check]', checkErr); }
 
         Swal.fire({ title: t('creating'), allowOutsideClick: false, didOpen: function() { Swal.showLoading(); } });
-        
-        // ✅ الرابط الصريح الكامل (بدلاً من window.location.origin)
-        var res = await _supabase.auth.signUp({ 
-            email: e, 
-            password: pw, 
-            options: { 
-                data: { full_name: n, role: r, phone: p },
-                emailRedirectTo: 'https://salemalhaj.github.io/khdamat/'
-            } 
-        });
+        var res = await _supabase.auth.signUp({ email: e, password: pw, options: { data: { full_name: n, role: r, phone: p } } });
         if (res.error) return Swal.fire(t('error'), res.error.message, 'error');
 
         if (res.data && res.data.user) {
             try {
+                // ✅ 3. الحفظ باستخدام الـ hardwareHash فقط
                 await _supabase.rpc('register_device', {
                     p_fingerprint: hardwareHash, p_email: e,
                     p_user_id: res.data.user.id, p_ip: ipAddress, p_browser_info: browserInfo
@@ -1430,6 +1424,223 @@ function renderServices() {
             document.getElementById('page-services').innerHTML = c;
         });
     }
+}
+
+async function renderRecharge() {
+    // 1. جلب رصيد المحفظة
+    var wRes = await _supabase.from('wallets').select('balance, pending_balance').eq('user_id', currentUser.id).single();
+    var available = wRes.data ? Number(wRes.data.balance).toFixed(2) : '0.00';
+    var pending = wRes.data ? Number(wRes.data.pending_balance).toFixed(2) : '0.00';
+
+    // 2. جلب الشركات من قاعدة البيانات
+    var compRes = await _supabase.from('companies').select('name');
+    var companies = compRes.data || [{ name: 'LNET' }];
+
+    var c = '<h2 style="color:var(--primary); margin-bottom:15px;"><i class="fa-solid fa-wifi"></i> تعبئة الاشتراكات</h2>';
+    
+    // كارت الرصيد
+    c += '<div class="card" style="text-align:center; background:linear-gradient(135deg, var(--primary), var(--primary-light)); color:white;">';
+    c += '<p style="font-size:13px;">الرصيد المتاح: <b>' + available + ' د.ل</b></p>';
+    c += '<p style="font-size:12px; opacity:0.8;">المبلغ المعلق: ' + pending + ' د.ل</p>';
+    c += '</div>';
+
+    c += '<div class="card">';
+    // اختيار الشركة ديناميكياً
+    c += '<label style="font-weight:bold; display:block; margin-bottom:5px;">الشركة:</label>';
+    c += '<select id="recharge-company" onchange="toggleRechargeCompanyFields()">';
+    companies.forEach(function(comp) {
+        c += '<option value="' + comp.name + '">' + comp.name + '</option>';
+    });
+    c += '</select>';
+
+    // قسم LNET (يظهر فقط عند اختيارها)
+    c += '<div id="lnet-fields" class="hidden">';
+    c += '<label style="font-weight:bold; display:block; margin-top:10px; margin-bottom:5px;">طريقة التعبئة:</label>';
+    c += '<select id="recharge-method" onchange="toggleRechargeMethodFields()">';
+    c += '<option value="phone">تعبئة برقم الهاتف</option>';
+    c += '<option value="login">تعبئة ببيانات العقد (Username & Password)</option>';
+    c += '</select>';
+
+    // حقول الهاتف
+    c += '<div id="recharge-phone-section">';
+    c += '<input type="text" id="recharge-phone" placeholder="رقم الهاتف المسجل بالعقد">';
+    c += '<input type="text" id="recharge-subscriber-name" placeholder="اسم المشترك (اختياري)">';
+    c += '</div>';
+
+    // حقول بيانات العقد
+    c += '<div id="recharge-login-section" class="hidden">';
+    c += '<div style="background:rgba(231,76,60,0.1); border-right:4px solid #e74c3c; padding:10px; border-radius:5px; margin-bottom:10px; font-size:12px; color:#c0392b;">';
+    c += '<i class="fa-solid fa-shield-halved"></i> <b>تنبيه:</b> هذه بيانات حساسة، يرجى التأكد منها قبل الإرسال.';
+    c += '</div>';
+    c += '<input type="text" id="recharge-username" placeholder="اسم المستخدم (Username)">';
+    c += '<input type="password" id="recharge-password" placeholder="كلمة المرور (Password)">';
+    c += '</div>';
+
+    // الباقة والمدة
+    c += '<label style="font-weight:bold; display:block; margin-top:10px;">الباقة (د.ل):</label>';
+    c += '<input type="number" id="recharge-package" placeholder="مثلاً: 45 أو 80" oninput="calculateRechargeTotal()">';
+    
+    // أزرار سريعة للباقة
+    c += '<div style="display:flex; gap:5px; margin-bottom:10px; flex-wrap:wrap;">';
+    c += '<button type="button" class="btn btn-sm btn-outline" style="padding:5px 10px; font-size:12px;" onclick="setPackage(45)">45 د.ل</button>';
+    c += '<button type="button" class="btn btn-sm btn-outline" style="padding:5px 10px; font-size:12px;" onclick="setPackage(80)">80 د.ل</button>';
+    c += '<button type="button" class="btn btn-sm btn-outline" style="padding:5px 10px; font-size:12px;" onclick="setPackage(150)">150 د.ل</button>';
+    c += '</div>';
+
+    c += '<label style="font-weight:bold; display:block;">مدة الاشتراك (بالشهر):</label>';
+    c += '<input type="number" id="recharge-duration" placeholder="مثلاً: 1 أو 12" oninput="calculateRechargeTotal()">';
+    
+    // أزرار سريعة للمدة
+    c += '<div style="display:flex; gap:5px; margin-bottom:10px; flex-wrap:wrap;">';
+    c += '<button type="button" class="btn btn-sm btn-outline" style="padding:5px 10px; font-size:12px;" onclick="setDuration(1)">شهر</button>';
+    c += '<button type="button" class="btn btn-sm btn-outline" style="padding:5px 10px; font-size:12px;" onclick="setDuration(3)">3 أشهر</button>';
+    c += '<button type="button" class="btn btn-sm btn-outline" style="padding:5px 10px; font-size:12px;" onclick="setDuration(12)">سنة</button>';
+    c += '</div>';
+
+    // الإجمالي
+    c += '<div style="background:var(--bg); padding:15px; border-radius:10px; margin-bottom:15px; text-align:center;">';
+    c += '<span style="font-size:14px; font-weight:bold;">الإجمالي: </span>';
+    c += '<span id="recharge-total-display" style="font-size:24px; font-weight:bold; color:var(--accent);">0.00</span>';
+    c += '<span style="font-size:14px; font-weight:bold;"> د.ل</span>';
+    c += '</div>';
+
+    c += '<button class="btn btn-primary" onclick="submitRechargeRequest()">حجز المبلغ وإرسال الطلب</button>';
+    c += '</div>'; // إغلاق lnet-fields
+    c += '</div>'; // إغلاق card
+
+    c += '<div class="card"><h4 style="margin-bottom:15px; color:var(--primary);">سجل طلباتي</h4><div id="recharge-history">جاري التحميل...</div></div>';
+    document.getElementById('page-recharge').innerHTML = c;
+
+    toggleRechargeCompanyFields();
+    loadRechargeHistory();
+}
+
+// الدوال المساعدة (تأكد من وجودها في نفس الملف)
+function toggleRechargeCompanyFields() {
+    var company = document.getElementById('recharge-company').value;
+    document.getElementById('lnet-fields').classList.toggle('hidden', company !== 'LNET');
+}
+
+function toggleRechargeMethodFields() {
+    var method = document.getElementById('recharge-method').value;
+    document.getElementById('recharge-phone-section').classList.toggle('hidden', method !== 'phone');
+    document.getElementById('recharge-login-section').classList.toggle('hidden', method !== 'login');
+}
+
+function setPackage(amount) { document.getElementById('recharge-package').value = amount; calculateRechargeTotal(); }
+function setDuration(months) { document.getElementById('recharge-duration').value = months; calculateRechargeTotal(); }
+
+function calculateRechargeTotal() {
+    var packageAmount = parseFloat(document.getElementById('recharge-package').value) || 0;
+    var duration = parseInt(document.getElementById('recharge-duration').value) || 0;
+    var total = packageAmount * duration;
+    document.getElementById('recharge-total-display').innerText = total.toFixed(2);
+}
+
+async function submitRechargeRequest() {
+    var company = document.getElementById('recharge-company').value;
+    var method = document.getElementById('recharge-method').value;
+    var phone = document.getElementById('recharge-phone').value.trim();
+    var subscriberName = document.getElementById('recharge-subscriber-name').value.trim();
+    var username = document.getElementById('recharge-username').value.trim();
+    var password = document.getElementById('recharge-password').value;
+    var packageAmount = parseFloat(document.getElementById('recharge-package').value);
+    var duration = parseInt(document.getElementById('recharge-duration').value);
+    var totalAmount = packageAmount * duration;
+
+    if (!packageAmount || !duration || totalAmount <= 0) return Swal.fire('تنبيه', 'أدخل الباقة والمدة بشكل صحيح', 'warning');
+    if (method === 'phone' && !phone) return Swal.fire('تنبيه', 'أدخل رقم الهاتف', 'warning');
+    if (method === 'login' && (!username || !password)) return Swal.fire('تنبيه', 'أدخل اسم المستخدم وكلمة المرور', 'warning');
+
+    // رسالة التأكيد الصريحة التي طلبتها
+    var confirmRes = await Swal.fire({
+        title: 'تأكيد العملية',
+        html: 'هل أنت متأكد؟<br><br>سيتم خصم قيمة <b style="color:var(--accent); font-size:22px;">' + totalAmount.toFixed(2) + ' د.ل</b><br>من رصيد محفظتك.<br><br><small style="color:#e74c3c; font-weight:bold;">لا يمكنك التراجع بعد الموافقة، يمكنك فقط الإلغاء واستعادة المبلغ قبل مراجعة الإدارة.</small>',
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonText: 'نعم، خصم',
+        cancelButtonText: 'تراجع'
+    });
+    if (!confirmRes.isConfirmed) return;
+
+    Swal.fire({ title: 'جاري حجز المبلغ...', allowOutsideClick: false, didOpen: function() { Swal.showLoading(); } });
+
+    try {
+        // استدعاء دالة الخصم في قاعدة البيانات
+        var rpcRes = await _supabase.rpc('create_recharge_request', {
+            p_company: company,
+            p_method: method,
+            p_phone: method === 'phone' ? phone : null,
+            p_subscriber_name: subscriberName,
+            p_username: method === 'login' ? username : null,
+            p_password: method === 'login' ? password : null,
+            p_package_amount: packageAmount,
+            p_duration_months: duration,
+            p_total_amount: totalAmount
+        });
+
+        if (rpcRes.error) throw new Error(rpcRes.error.message);
+
+        Swal.fire('تم', 'تم خصم المبلغ وإرسال الطلب. بانتظار موافقة الإدارة.', 'success');
+        renderRecharge(); // إعادة تحميل الصفحة لتحديث الرصيد
+    } catch(e) {
+        Swal.fire('خطأ', e.message, 'error');
+    }
+}
+
+function loadAdminRechargeRequests() {
+    var container = document.getElementById('a-recharge');
+    if (!container) return;
+    container.innerHTML = '<div class="card"><p>جاري التحميل...</p></div>';
+
+    _supabase.from('recharge_requests').select('*, profiles(full_name, phone)').in('status', ['pending', 'processing']).order('created_at', { ascending: false }).then(function(res) {
+        var html = '<div class="card" style="padding:15px;"><h4 style="margin-bottom:15px;">طلبات التعبئة</h4>';
+        if (res.data && res.data.length > 0) {
+            res.data.forEach(function(r) {
+                var bg = r.status === 'processing' ? '#e3f2fd' : '#fff';
+                html += '<div style="border:1px solid #ddd; border-radius:10px; padding:15px; margin-bottom:10px; background:' + bg + ';">';
+                html += '<strong>العميل: ' + r.profiles.full_name + '</strong> (' + r.profiles.phone + ')<br>';
+                html += '<span>الشركة: <b>' + r.company_name + '</b></span><br>';
+                
+                if (r.method === 'phone') {
+                    html += '<span>الهاتف: <b>' + r.target_phone + '</b></span><br>';
+                    if(r.subscriber_name) html += '<span>اسم المشترك: ' + r.subscriber_name + '</span><br>';
+                } else {
+                    html += '<div style="background:#fff3cd; padding:10px; border-radius:5px; margin:5px 0;">';
+                    html += '<span>المستخدم: <b>' + r.target_username + '</b></span><br>';
+                    html += '<span>كلمة المرور: <b>' + r.target_password + '</b></span></div>';
+                }
+                
+                html += '<div style="margin:5px 0; font-size:14px;">الباقة: <b>' + r.package_amount + ' د.ل</b> | المدة: <b>' + r.duration_months + ' شهر</b></div>';
+                html += '<div style="font-size:18px; font-weight:bold; color:var(--accent);">الإجمالي: ' + r.total_amount + ' د.ل</div>';
+
+                html += '<div style="margin-top:10px; display:flex; gap:5px; flex-wrap:wrap;">';
+                if (r.status === 'pending') {
+                    html += '<button class="btn btn-primary btn-sm" onclick="processRechargeRequest(\'' + r.id + '\')">موافقة (قيد المعالجة)</button>';
+                } else if (r.status === 'processing') {
+                    html += '<button class="btn btn-accent btn-sm" onclick="completeRechargeRequest(\'' + r.id + '\')">تمت التعبئة (تحويل المبلغ)</button>';
+                }
+                html += '<button class="btn btn-danger btn-sm" onclick="rejectRechargeRequest(\'' + r.id + '\')">رفض</button>';
+                html += '</div></div>';
+            });
+        } else { html += '<p style="text-align:center; color:#999;">لا توجد طلبات.</p>'; }
+        html += '</div>';
+        container.innerHTML = html;
+    });
+}
+
+// دوال أزرار الإدارة (التي تنفذ الأكواد في قاعدة البيانات)
+async function processRechargeRequest(id) {
+    await _supabase.rpc('process_recharge_request', { p_request_id: id });
+    loadAdminRechargeRequests();
+}
+
+async function completeRechargeRequest(id) {
+    Swal.fire({ title: 'جاري تحويل المبلغ...', allowOutsideClick: false, didOpen: function() { Swal.showLoading(); } });
+    // هنا نرسل ID المدير لنحول له المبلغ (تأكد أن currentUser.id هو ID المدير)
+    var res = await _supabase.rpc('complete_recharge_request', { p_request_id: id, p_admin_id: currentUser.id });
+    if(res.error) Swal.fire('خطأ', res.error.message, 'error');
+    else { Swal.fire('تم', 'تمت التعبئة وتحويل المبلغ لمحفظتك.', 'success'); loadAdminRechargeRequests(); }
 }
 
 function showAddService() {
@@ -2661,7 +2872,7 @@ function loadAdminEscrow() {
                     html += '<td style="padding:8px; font-weight:bold; color:var(--primary);">' + pr.amount + ' د.ل</td>';
                     html += '<td style="padding:8px;">' + escHtml(names[pr.client_id] || 'غير معروف') + '</td>';
                     html += '<td style="padding:8px;">' + escHtml(names[pr.provider_id] || 'غير معروف') + '</td>';
-                    html += '<td style="padding:8px; color:#f39c12; font-weight:bold;">?? محجوز</td>';
+                    html += '<td style="padding:8px; color:#f39c12; font-weight:bold;">🔒 محجوز</td>';
                     html += '</tr>';
                 });
                 
@@ -3636,12 +3847,19 @@ function checkSession() {
             });
         }
     });
+
+    // ✅ استماع لحدث استعادة كلمة المرور
+    _supabase.auth.onAuthStateChange(function(event, session) {
+        if (event === 'PASSWORD_RECOVERY') {
+            setTimeout(function() { showForcedPasswordChange(); }, 500);
+        }
+    });
 }
 
 // ================= 16. التشغيل النهائي =================
 document.addEventListener('DOMContentLoaded', function() {
     var savedTheme = localStorage.getItem('theme') || 'light';
-    // إجبار نوافذ التنبيه على الظهور فوق المحادثة
+        // إجبار نوافذ التنبيه على الظهور فوق المحادثة
     var swalStyle = document.createElement('style');
     swalStyle.innerHTML = '.swal2-container { z-index: 999999 !important; }';
     document.head.appendChild(swalStyle);
@@ -3716,60 +3934,3 @@ document.addEventListener('DOMContentLoaded', function() {
     var btnNotif = document.getElementById('btn-notifications');
     if (btnNotif) btnNotif.addEventListener('click', showNotifications);
 });
-
-// ============================================================
-// ✅ معالجة تأكيد البريد الإلكتروني (نسخة واحدة فقط)
-// ============================================================
-// ============================================================
-// ✅ معالجة تأكيد البريد الإلكتروني (يدعم token_hash)
-// ============================================================
-// ============================================================
-// ✅ معالجة تأكيد البريد الإلكتروني (token_hash)
-// ============================================================
-(function handleEmailConfirmation() {
-    var urlParams = new URLSearchParams(window.location.search);
-    var tokenHash = urlParams.get('token_hash');
-    var type = urlParams.get('type');
-
-    // التحقق من وجود token_hash و type=signup
-    if (tokenHash && type === 'signup') {
-        // إظهار رسالة تحميل
-        Swal.fire({
-            title: 'جاري تأكيد الحساب...',
-            allowOutsideClick: false,
-            didOpen: function() { Swal.showLoading(); }
-        });
-
-        // ✅ استدعاء Supabase لتأكيد الحساب باستخدام token_hash
-        _supabase.auth.verifyOtp({
-            token_hash: tokenHash,
-            type: 'signup'
-        }).then(function(res) {
-            if (res.error) {
-                // ❌ فشل التأكيد
-                Swal.fire({
-                    title: '❌ فشل التأكيد',
-                    text: res.error.message || 'انتهت صلاحية الرابط أو حدث خطأ.',
-                    icon: 'error',
-                    confirmButtonText: 'حسناً'
-                }).then(function() {
-                    window.location.href = window.location.origin + window.location.pathname;
-                });
-            } else {
-                // ✅ تم التأكيد بنجاح
-                Swal.fire({
-                    title: '🎉 تم تأكيد حسابك!',
-                    text: 'يمكنك الآن تسجيل الدخول.',
-                    icon: 'success',
-                    confirmButtonText: 'حسناً'
-                }).then(function() {
-                    // تنظيف الرابط وإعادة التوجيه إلى الصفحة الرئيسية (بدون token_hash)
-                    window.location.href = window.location.origin + window.location.pathname;
-                });
-            }
-        }).catch(function(err) {
-            console.error('[email confirm]', err);
-            Swal.fire('خطأ', 'حدث خطأ أثناء التأكيد.', 'error');
-        });
-    }
-})();
