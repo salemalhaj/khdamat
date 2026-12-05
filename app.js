@@ -1427,109 +1427,150 @@ function renderServices() {
     }
 }
 
+// ==========================================
+// 1. دالة عرض صفحة التعبئة (أيقونات الشركات)
+// ==========================================
 async function renderRecharge() {
-    // 1. جلب رصيد المحفظة
     var wRes = await _supabase.from('wallets').select('balance, pending_balance').eq('user_id', currentUser.id).single();
     var available = wRes.data ? Number(wRes.data.balance).toFixed(2) : '0.00';
     var pending = wRes.data ? Number(wRes.data.pending_balance).toFixed(2) : '0.00';
 
-    // 2. جلب الشركات من قاعدة البيانات
-    var compRes = await _supabase.from('companies').select('name');
-    var companies = compRes.data || [{ name: 'LNET' }];
+    // جلب الشركات مع صورها
+    var compRes = await _supabase.from('recharge_companies').select('*');
+    var companies = compRes.data || [];
 
     var c = '<h2 style="color:var(--primary); margin-bottom:15px;"><i class="fa-solid fa-wifi"></i> تعبئة الاشتراكات</h2>';
     
     // كارت الرصيد
     c += '<div class="card" style="text-align:center; background:linear-gradient(135deg, var(--primary), var(--primary-light)); color:white;">';
-    c += '<p style="font-size:13px;">الرصيد المتاح: <b>' + available + ' د.ل</b></p>';
-    c += '<p style="font-size:12px; opacity:0.8;">المبلغ المعلق: ' + pending + ' د.ل</p>';
+    c += '<p style="font-size:13px; margin:0;">الرصيد المتاح: <b>' + available + ' د.ل</b></p>';
+    c += '<p style="font-size:12px; opacity:0.8; margin:5px 0 0 0;">المبلغ المعلق: ' + pending + ' د.ل</p>';
     c += '</div>';
 
-    c += '<div class="card">';
-    // اختيار الشركة ديناميكياً
-    c += '<label style="font-weight:bold; display:block; margin-bottom:5px;">الشركة:</label>';
-    c += '<select id="recharge-company" onchange="toggleRechargeCompanyFields()">';
-    companies.forEach(function(comp) {
-        c += '<option value="' + comp.name + '">' + comp.name + '</option>';
-    });
-    c += '</select>';
-
-    // قسم LNET (يظهر فقط عند اختيارها)
-    c += '<div id="lnet-fields" class="hidden">';
-    c += '<label style="font-weight:bold; display:block; margin-top:10px; margin-bottom:5px;">طريقة التعبئة:</label>';
-    c += '<select id="recharge-method" onchange="toggleRechargeMethodFields()">';
-    c += '<option value="phone">تعبئة برقم الهاتف</option>';
-    c += '<option value="login">تعبئة ببيانات العقد (Username & Password)</option>';
-    c += '</select>';
-
-    // حقول الهاتف
-    c += '<div id="recharge-phone-section">';
-    c += '<input type="text" id="recharge-phone" placeholder="رقم الهاتف المسجل بالعقد">';
-    c += '<input type="text" id="recharge-subscriber-name" placeholder="اسم المشترك (اختياري)">';
-    c += '</div>';
-
-    // حقول بيانات العقد
-    c += '<div id="recharge-login-section" class="hidden">';
-    c += '<div style="background:rgba(231,76,60,0.1); border-right:4px solid #e74c3c; padding:10px; border-radius:5px; margin-bottom:10px; font-size:12px; color:#c0392b;">';
-    c += '<i class="fa-solid fa-shield-halved"></i> <b>تنبيه:</b> هذه بيانات حساسة، يرجى التأكد منها قبل الإرسال.';
-    c += '</div>';
-    c += '<input type="text" id="recharge-username" placeholder="اسم المستخدم (Username)">';
-    c += '<input type="password" id="recharge-password" placeholder="كلمة المرور (Password)">';
-    c += '</div>';
-
-    // الباقة والمدة
-    c += '<label style="font-weight:bold; display:block; margin-top:10px;">الباقة (د.ل):</label>';
-    c += '<input type="number" id="recharge-package" placeholder="مثلاً: 45 أو 80" oninput="calculateRechargeTotal()">';
+    // قسم عرض الشركات (الأيقونات)
+    c += '<div class="card" id="companies-selection-view">';
+    c += '<h4 style="margin-bottom:15px;">اختر الشركة:</h4>';
+    c += '<div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(100px, 1fr)); gap:15px;">';
     
-    // أزرار سريعة للباقة
-    c += '<div style="display:flex; gap:5px; margin-bottom:10px; flex-wrap:wrap;">';
-    c += '<button type="button" class="btn btn-sm btn-outline" style="padding:5px 10px; font-size:12px;" onclick="setPackage(45)">45 د.ل</button>';
-    c += '<button type="button" class="btn btn-sm btn-outline" style="padding:5px 10px; font-size:12px;" onclick="setPackage(80)">80 د.ل</button>';
-    c += '<button type="button" class="btn btn-sm btn-outline" style="padding:5px 10px; font-size:12px;" onclick="setPackage(150)">150 د.ل</button>';
-    c += '</div>';
+    if (companies.length > 0) {
+        companies.forEach(function(comp) {
+            var imgUrl = comp.logo_url ? comp.logo_url : 'https://cdn-icons-png.flaticon.com/512/3135/3135715.png'; 
+            c += '<div onclick="openCompanyForm(\'' + comp.name + '\')" style="cursor:pointer; text-align:center; background:#f8f9fa; padding:15px; border-radius:10px; border:1px solid #ddd; transition:0.3s; box-shadow:0 2px 4px rgba(0,0,0,0.05);">';
+            c += '<img src="' + imgUrl + '" style="width:60px; height:60px; object-fit:contain; margin-bottom:10px; border-radius:10px;">';
+            c += '<div style="font-weight:bold; font-size:14px;">' + comp.name + '</div>';
+            c += '</div>';
+        });
+    } else {
+        c += '<p style="grid-column: 1 / -1; text-align:center; color:#999;">لا توجد شركات متاحة حالياً.</p>';
+    }
+    c += '</div></div>';
 
-    c += '<label style="font-weight:bold; display:block;">مدة الاشتراك (بالشهر):</label>';
-    c += '<input type="number" id="recharge-duration" placeholder="مثلاً: 1 أو 12" oninput="calculateRechargeTotal()">';
+    // حاوية فورم التعبئة (مخفية في البداية)
+    c += '<div id="company-form-container" class="hidden"></div>';
+
+    // سجل الطلبات
+    c += '<div class="card" id="history-card"><h4 style="margin-bottom:15px; color:var(--primary);">سجل طلباتي</h4><div id="recharge-history">جاري التحميل...</div></div>';
     
-    // أزرار سريعة للمدة
-    c += '<div style="display:flex; gap:5px; margin-bottom:10px; flex-wrap:wrap;">';
-    c += '<button type="button" class="btn btn-sm btn-outline" style="padding:5px 10px; font-size:12px;" onclick="setDuration(1)">شهر</button>';
-    c += '<button type="button" class="btn btn-sm btn-outline" style="padding:5px 10px; font-size:12px;" onclick="setDuration(3)">3 أشهر</button>';
-    c += '<button type="button" class="btn btn-sm btn-outline" style="padding:5px 10px; font-size:12px;" onclick="setDuration(12)">سنة</button>';
-    c += '</div>';
-
-    // الإجمالي
-    c += '<div style="background:var(--bg); padding:15px; border-radius:10px; margin-bottom:15px; text-align:center;">';
-    c += '<span style="font-size:14px; font-weight:bold;">الإجمالي: </span>';
-    c += '<span id="recharge-total-display" style="font-size:24px; font-weight:bold; color:var(--accent);">0.00</span>';
-    c += '<span style="font-size:14px; font-weight:bold;"> د.ل</span>';
-    c += '</div>';
-
-    c += '<button class="btn btn-primary" onclick="submitRechargeRequest()">حجز المبلغ وإرسال الطلب</button>';
-    c += '</div>'; // إغلاق lnet-fields
-    c += '</div>'; // إغلاق card
-
-    c += '<div class="card"><h4 style="margin-bottom:15px; color:var(--primary);">سجل طلباتي</h4><div id="recharge-history">جاري التحميل...</div></div>';
     document.getElementById('page-recharge').innerHTML = c;
 
-    toggleRechargeCompanyFields();
     loadRechargeHistory();
 }
 
-// الدوال المساعدة (تأكد من وجودها في نفس الملف)
-function toggleRechargeCompanyFields() {
-    var company = document.getElementById('recharge-company').value;
-    document.getElementById('lnet-fields').classList.toggle('hidden', company !== 'LNET');
+// ==========================================
+// 2. دالة فتح فورم الشركة عند الضغط على الأيقونة
+// ==========================================
+function openCompanyForm(companyName) {
+    // إخفاء قائمة الشركات
+    document.getElementById('companies-selection-view').classList.add('hidden');
+    document.getElementById('history-card').classList.add('hidden');
+    
+    var container = document.getElementById('company-form-container');
+    container.classList.remove('hidden');
+
+    var f = '<div class="card">';
+    f += '<button class="btn btn-outline btn-sm" onclick="backToCompanies()" style="margin-bottom:15px; padding:5px 10px;"><i class="fa-solid fa-arrow-right"></i> عودة للشركات</button>';
+    f += '<h3 style="color:var(--primary); margin-bottom:15px;">تعبئة اشتراك ' + companyName + '</h3>';
+    
+    f += '<label style="font-weight:bold; display:block; margin-bottom:5px;">طريقة التعبئة:</label>';
+    f += '<select id="recharge-method" onchange="toggleRechargeMethodFields()" style="margin-bottom:15px;">';
+    f += '<option value="phone">تعبئة برقم الهاتف</option>';
+    f += '<option value="login">تعبئة ببيانات العقد (Username & Password)</option>';
+    f += '</select>';
+
+    // حقول طريقة الهاتف
+    f += '<div id="recharge-phone-section">';
+    f += '<input type="text" id="recharge-phone" placeholder="رقم الهاتف المسجل بالعقد" style="margin-bottom:10px;">';
+    f += '<input type="text" id="recharge-subscriber-name" placeholder="اسم المشترك (اختياري)" style="margin-bottom:10px;">';
+    f += '</div>';
+
+    // حقول طريقة بيانات العقد
+    f += '<div id="recharge-login-section" class="hidden">';
+    f += '<div style="background:rgba(231,76,60,0.1); border-right:4px solid #e74c3c; padding:10px; border-radius:5px; margin-bottom:10px; font-size:12px; color:#c0392b;">';
+    f += '<i class="fa-solid fa-shield-halved"></i> <b>تنبيه:</b> هذه بيانات حساسة، يرجى التأكد منها قبل الإرسال.';
+    f += '</div>';
+    f += '<input type="text" id="recharge-username" placeholder="اسم المستخدم (Username)" style="margin-bottom:10px;">';
+    f += '<input type="password" id="recharge-password" placeholder="كلمة المرور (Password)" style="margin-bottom:10px;">';
+    f += '</div>';
+
+    // حقول الباقة والمدة
+    f += '<label style="font-weight:bold; display:block; margin-bottom:5px;">الباقة (د.ل):</label>';
+    f += '<input type="number" id="recharge-package" placeholder="مثلاً: 45 أو 80" oninput="calculateRechargeTotal()" style="margin-bottom:5px;">';
+    
+    f += '<div style="display:flex; gap:5px; margin-bottom:15px; flex-wrap:wrap;">';
+    f += '<button type="button" class="btn btn-sm btn-outline" style="padding:5px 10px; font-size:12px;" onclick="setPackage(45)">45 د.ل</button>';
+    f += '<button type="button" class="btn btn-sm btn-outline" style="padding:5px 10px; font-size:12px;" onclick="setPackage(80)">80 د.ل</button>';
+    f += '<button type="button" class="btn btn-sm btn-outline" style="padding:5px 10px; font-size:12px;" onclick="setPackage(150)">150 د.ل</button>';
+    f += '</div>';
+
+    f += '<label style="font-weight:bold; display:block; margin-bottom:5px;">مدة الاشتراك (بالشهر):</label>';
+    f += '<input type="number" id="recharge-duration" placeholder="مثلاً: 1 أو 12" oninput="calculateRechargeTotal()" style="margin-bottom:5px;">';
+    
+    f += '<div style="display:flex; gap:5px; margin-bottom:15px; flex-wrap:wrap;">';
+    f += '<button type="button" class="btn btn-sm btn-outline" style="padding:5px 10px; font-size:12px;" onclick="setDuration(1)">شهر</button>';
+    f += '<button type="button" class="btn btn-sm btn-outline" style="padding:5px 10px; font-size:12px;" onclick="setDuration(3)">3 أشهر</button>';
+    f += '<button type="button" class="btn btn-sm btn-outline" style="padding:5px 10px; font-size:12px;" onclick="setDuration(12)">سنة</button>';
+    f += '</div>';
+
+    // الإجمالي
+    f += '<div style="background:var(--bg); padding:15px; border-radius:10px; margin-bottom:15px; text-align:center;">';
+    f += '<span style="font-size:14px; font-weight:bold;">الإجمالي: </span>';
+    f += '<span id="recharge-total-display" style="font-size:24px; font-weight:bold; color:var(--accent);">0.00</span>';
+    f += '<span style="font-size:14px; font-weight:bold;"> د.ل</span>';
+    f += '</div>';
+
+    f += '<button class="btn btn-primary" onclick="submitRechargeRequest(\'' + companyName + '\')">حجز المبلغ وإرسال الطلب</button>';
+    f += '</div>';
+
+    container.innerHTML = f;
 }
 
+// ==========================================
+// 3. دالة العودة لقائمة الشركات
+// ==========================================
+function backToCompanies() {
+    document.getElementById('company-form-container').classList.add('hidden');
+    document.getElementById('companies-selection-view').classList.remove('hidden');
+    document.getElementById('history-card').classList.remove('hidden');
+}
+
+// ==========================================
+// 4. الدوال المساعدة (حساب الإجمالي وتبديل الحقول)
+// ==========================================
 function toggleRechargeMethodFields() {
     var method = document.getElementById('recharge-method').value;
     document.getElementById('recharge-phone-section').classList.toggle('hidden', method !== 'phone');
     document.getElementById('recharge-login-section').classList.toggle('hidden', method !== 'login');
 }
 
-function setPackage(amount) { document.getElementById('recharge-package').value = amount; calculateRechargeTotal(); }
-function setDuration(months) { document.getElementById('recharge-duration').value = months; calculateRechargeTotal(); }
+function setPackage(amount) { 
+    document.getElementById('recharge-package').value = amount; 
+    calculateRechargeTotal(); 
+}
+
+function setDuration(months) { 
+    document.getElementById('recharge-duration').value = months; 
+    calculateRechargeTotal(); 
+}
 
 function calculateRechargeTotal() {
     var packageAmount = parseFloat(document.getElementById('recharge-package').value) || 0;
@@ -1538,8 +1579,10 @@ function calculateRechargeTotal() {
     document.getElementById('recharge-total-display').innerText = total.toFixed(2);
 }
 
-async function submitRechargeRequest() {
-    var company = document.getElementById('recharge-company').value;
+// ==========================================
+// 5. دالة الإرسال
+// ==========================================
+async function submitRechargeRequest(companyName) {
     var method = document.getElementById('recharge-method').value;
     var phone = document.getElementById('recharge-phone').value.trim();
     var subscriberName = document.getElementById('recharge-subscriber-name').value.trim();
@@ -1553,10 +1596,9 @@ async function submitRechargeRequest() {
     if (method === 'phone' && !phone) return Swal.fire('تنبيه', 'أدخل رقم الهاتف', 'warning');
     if (method === 'login' && (!username || !password)) return Swal.fire('تنبيه', 'أدخل اسم المستخدم وكلمة المرور', 'warning');
 
-    // رسالة التأكيد الصريحة التي طلبتها
     var confirmRes = await Swal.fire({
         title: 'تأكيد العملية',
-        html: 'هل أنت متأكد؟<br><br>سيتم خصم قيمة <b style="color:var(--accent); font-size:22px;">' + totalAmount.toFixed(2) + ' د.ل</b><br>من رصيد محفظتك.<br><br><small style="color:#e74c3c; font-weight:bold;">لا يمكنك التراجع بعد الموافقة، يمكنك فقط الإلغاء واستعادة المبلغ قبل مراجعة الإدارة.</small>',
+        html: 'هل أنت متأكد؟<br><br>سيتم خصم قيمة <b style="color:var(--accent); font-size:22px;">' + totalAmount.toFixed(2) + ' د.ل</b><br>من رصيد محفظتك.<br><br><small style="color:#e74c3c; font-weight:bold;">لا يمكنك التراجع بعد الموافقة.</small>',
         icon: 'warning',
         showCancelButton: true,
         confirmButtonText: 'نعم، خصم',
@@ -1567,9 +1609,8 @@ async function submitRechargeRequest() {
     Swal.fire({ title: 'جاري حجز المبلغ...', allowOutsideClick: false, didOpen: function() { Swal.showLoading(); } });
 
     try {
-        // استدعاء دالة الخصم في قاعدة البيانات
         var rpcRes = await _supabase.rpc('create_recharge_request', {
-            p_company: company,
+            p_company: companyName,
             p_method: method,
             p_phone: method === 'phone' ? phone : null,
             p_subscriber_name: subscriberName,
@@ -1582,10 +1623,62 @@ async function submitRechargeRequest() {
 
         if (rpcRes.error) throw new Error(rpcRes.error.message);
 
-        Swal.fire('تم', 'تم خصم المبلغ وإرسال الطلب. بانتظار موافقة الإدارة.', 'success');
-        renderRecharge(); // إعادة تحميل الصفحة لتحديث الرصيد
+        Swal.fire('تم', 'تم حجز المبلغ وإرسال الطلب. بانتظار موافقة الإدارة.', 'success');
+        renderRecharge();
     } catch(e) {
         Swal.fire('خطأ', e.message, 'error');
+    }
+}
+
+// ==========================================
+// 6. سجل الطلبات للمستخدم
+// ==========================================
+async function loadRechargeHistory() {
+    var res = await _supabase.from('recharge_requests').select('*').eq('user_id', currentUser.id).order('created_at', { ascending: false });
+    var historyDiv = document.getElementById('recharge-history');
+    if (res.data && res.data.length > 0) {
+        var h = '';
+        res.data.forEach(function(r) {
+            var statusMap = {
+                'pending': { text: '⏳ قيد الانتظار (يمكنك الإلغاء)', color: '#f39c12' },
+                'processing': { text: '⚙️ قيد المعالجة', color: '#3498db' },
+                'completed': { text: '✅ تمت التعبئة', color: '#27ae60' },
+                'rejected': { text: '❌ مرفوض', color: '#e74c3c' },
+                'cancelled': { text: '🚫 ملغي', color: '#95a5a6' }
+            };
+            var st = statusMap[r.status] || { text: r.status, color: '#999' };
+            h += '<div style="border-bottom:1px solid #eee; padding:10px 0;">';
+            h += '<strong>' + r.company_name + '</strong> - ' + r.total_amount + ' د.ل';
+            h += '<div style="font-size:12px; color:' + st.color + '; margin-top:5px; font-weight:bold;">' + st.text + '</div>';
+            if (r.status === 'pending') {
+                h += '<button class="btn btn-danger btn-sm" style="margin-top:5px;" onclick="cancelRechargeRequest(\'' + r.id + '\')">إلغاء واستعادة المبلغ</button>';
+            }
+            h += '</div>';
+        });
+        historyDiv.innerHTML = h;
+    } else {
+        historyDiv.innerHTML = '<p style="text-align:center; color:#999;">لا توجد طلبات سابقة.</p>';
+    }
+}
+
+// دالة الإلغاء للمستخدم
+async function cancelRechargeRequest(id) {
+    var confirm = await Swal.fire({
+        title: 'تأكيد الإلغاء',
+        text: 'سيتم إلغاء الطلب وإعادة المبلغ إلى رصيدك المتاح. هل أنت متأكد؟',
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonText: 'نعم، إلغاء',
+        cancelButtonText: 'تراجع'
+    });
+    if (!confirm.isConfirmed) return;
+
+    var res = await _supabase.rpc('reject_recharge_request', { p_request_id: id });
+    if (!res.error) {
+        Swal.fire('تم', 'تم إلغاء الطلب وإرجاع المبلغ.', 'success');
+        renderRecharge();
+    } else {
+        Swal.fire('خطأ', res.error.message, 'error');
     }
 }
 
@@ -1671,6 +1764,207 @@ async function rejectRechargeRequest(id) {
     
     Swal.fire('تم', 'تم رفض الطلب وإرجاع المبلغ للعميل.', 'success');
     loadAdminRechargeRequests(); // تحديث القائمة
+}
+
+// ==========================================
+// 1. الدالة الرئيسية التي ترسم لوحة الإدارة
+// ==========================================
+function loadAdminRechargePanel() {
+    var container = document.getElementById('a-recharge-admin');
+    if (!container) return;
+
+    var html = '';
+    
+    // القسم الأول: طلبات التعبئة
+    html += '<div class="card" style="margin-bottom:20px;">';
+    html += '<h4 style="margin-bottom:15px; color:var(--primary);">📥 طلبات التعبئة الواردة</h4>';
+    html += '<div id="admin-recharge-requests">جاري تحميل الطلبات...</div>';
+    html += '</div>';
+
+    // القسم الثاني: إعدادات الشركات
+    html += '<div class="card">';
+    html += '<h4 style="margin-bottom:15px; color:var(--accent);">⚙️ إعدادات شركات التعبئة</h4>';
+    
+    // فورم إضافة شركة جديدة
+    html += '<div style="display:flex; flex-direction:column; gap:10px; margin-bottom:20px; background:#f8f9fa; padding:15px; border-radius:10px; border:1px solid #ddd;">';
+    html += '<label style="font-weight:bold;">إضافة شركة جديدة:</label>';
+    html += '<input type="text" id="new-company-name" placeholder="اسم الشركة (مثلاً: LNET أو أورنج)" style="margin-bottom:5px;">';
+    html += '<input type="url" id="new-company-logo" placeholder="رابط صورة الشعار (Logo URL) - اختياري" style="margin-bottom:5px;" dir="ltr">';
+    html += '<button class="btn btn-primary" onclick="addNewCompany()" style="width:100%;">إضافة الشركة</button>';
+    html += '</div>';
+
+    // قائمة الشركات الحالية
+    html += '<h5 style="margin-bottom:10px; font-weight:bold;">الشركات المتاحة حالياً:</h5>';
+    html += '<div id="admin-companies-list">جاري تحميل الشركات...</div>';
+    html += '</div>';
+
+    container.innerHTML = html;
+
+    // استدعاء الدوال لجلب البيانات
+    loadAdminRechargeRequests();
+    loadAdminCompanies();
+}
+
+// ==========================================
+// 2. دوال إدارة طلبات التعبئة (نفس الكود السابق مع تعديل بسيط)
+// ==========================================
+function loadAdminRechargeRequests() {
+    var container = document.getElementById('admin-recharge-requests');
+    if (!container) return;
+    
+    container.innerHTML = '<div style="text-align:center; padding:10px;"><i class="fa-solid fa-spinner fa-spin"></i> جاري التحميل...</div>';
+
+    _supabase.from('recharge_requests')
+    .select('*, profiles(full_name, phone)')
+    .in('status', ['pending', 'processing'])
+    .order('created_at', { ascending: false })
+    .then(function(res) {
+        var html = '';
+        if (res.data && res.data.length > 0) {
+            res.data.forEach(function(r) {
+                var bg = r.status === 'processing' ? '#e3f2fd' : '#fff';
+                html += '<div style="border:1px solid #ddd; border-radius:10px; padding:15px; margin-bottom:10px; background:' + bg + ';">';
+                
+                var clientName = r.profiles ? r.profiles.full_name : 'غير معروف';
+                var clientPhone = r.profiles ? r.profiles.phone : '';
+                html += '<strong>العميل: ' + clientName + '</strong> (' + clientPhone + ')<br>';
+                html += '<span>الشركة: <b>' + r.company_name + '</b></span><br>';
+                
+                if (r.method === 'phone') {
+                    html += '<span>الهاتف: <b>' + r.target_phone + '</b></span><br>';
+                    if(r.subscriber_name) html += '<span>اسم المشترك: ' + r.subscriber_name + '</span><br>';
+                } else {
+                    html += '<div style="background:#fff3cd; padding:10px; border-radius:5px; margin:5px 0; border:1px solid #ffeeba;">';
+                    html += '<span>اسم المستخدم: <b>' + r.target_username + '</b></span><br>';
+                    html += '<span>كلمة المرور: <b>' + r.target_password + '</b></span>';
+                    html += '</div>';
+                }
+                
+                html += '<div style="margin:5px 0; font-size:14px;">الباقة: <b>' + r.package_amount + ' د.ل</b> | المدة: <b>' + r.duration_months + ' شهر</b></div>';
+                html += '<div style="font-size:18px; font-weight:bold; color:var(--accent);">الإجمالي: ' + r.total_amount + ' د.ل</div>';
+
+                html += '<div style="margin-top:10px; display:flex; gap:5px; flex-wrap:wrap;">';
+                if (r.status === 'pending') {
+                    html += '<button class="btn btn-primary btn-sm" onclick="processRechargeRequest(\'' + r.id + '\')">موافقة (قيد المعالجة)</button>';
+                } else if (r.status === 'processing') {
+                    html += '<button class="btn btn-accent btn-sm" onclick="completeRechargeRequest(\'' + r.id + '\')">تمت التعبئة (تحويل المبلغ)</button>';
+                }
+                html += '<button class="btn btn-danger btn-sm" onclick="rejectRechargeRequest(\'' + r.id + '\')">رفض وإرجاع المبلغ</button>';
+                html += '</div></div>';
+            });
+        } else { 
+            html += '<p style="text-align:center; color:#999;">لا توجد طلبات جديدة.</p>'; 
+        }
+        container.innerHTML = html;
+    });
+}
+
+// دوال التحكم بالطلبات
+async function processRechargeRequest(id) {
+    var res = await _supabase.rpc('process_recharge_request', { p_request_id: id });
+    if (res.error) return Swal.fire('خطأ', res.error.message, 'error');
+    Swal.fire('تم', 'تمت الموافقة، الطلب الآن قيد المعالجة.', 'success');
+    loadAdminRechargeRequests();
+}
+
+async function completeRechargeRequest(id) {
+    Swal.fire({ title: 'جاري تحويل المبلغ...', allowOutsideClick: false, didOpen: function() { Swal.showLoading(); } });
+    var res = await _supabase.rpc('complete_recharge_request', { p_request_id: id, p_admin_id: currentUser.id });
+    if (res.error) {
+        Swal.fire('خطأ', res.error.message, 'error');
+    } else {
+        Swal.fire('تم', 'تمت التعبئة بنجاح، وانتقل المبلغ إلى محفظتك.', 'success');
+        loadAdminRechargeRequests();
+    }
+}
+
+async function rejectRechargeRequest(id) {
+    var confirm = await Swal.fire({
+        title: 'تأكيد الرفض',
+        text: 'سيتم إلغاء الطلب وإرجاع المبلغ المعلق إلى محفظة العميل. هل أنت متأكد؟',
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonText: 'نعم، ارفض',
+        cancelButtonText: 'تراجع'
+    });
+    if (!confirm.isConfirmed) return;
+    var res = await _supabase.rpc('reject_recharge_request', { p_request_id: id });
+    if (res.error) return Swal.fire('خطأ', res.error.message, 'error');
+    Swal.fire('تم', 'تم رفض الطلب وإرجاع المبلغ للعميل.', 'success');
+    loadAdminRechargeRequests();
+}
+
+// ==========================================
+// 3. دوال إدارة الشركات (إضافة، عرض، حذف)
+// ==========================================
+function loadAdminCompanies() {
+    var container = document.getElementById('admin-companies-list');
+    if (!container) return;
+    
+    container.innerHTML = '<div style="text-align:center; padding:10px;"><i class="fa-solid fa-spinner fa-spin"></i></div>';
+
+    _supabase.from('recharge_companies').select('*').order('created_at', { ascending: true }).then(function(res) {
+        var html = '';
+        if (res.data && res.data.length > 0) {
+            res.data.forEach(function(comp) {
+                var imgUrl = comp.logo_url ? comp.logo_url : 'https://cdn-icons-png.flaticon.com/512/3135/3135715.png';
+                html += '<div style="display:flex; align-items:center; justify-content:space-between; border-bottom:1px solid #eee; padding:10px 0;">';
+                html += '<div style="display:flex; align-items:center; gap:10px;">';
+                html += '<img src="' + imgUrl + '" style="width:40px; height:40px; object-fit:contain; border-radius:5px;">';
+                html += '<strong>' + comp.name + '</strong>';
+                html += '</div>';
+                html += '<button class="btn btn-danger btn-sm" style="padding:2px 8px; font-size:12px;" onclick="deleteCompany(\'' + comp.id + '\')">حذف</button>';
+                html += '</div>';
+            });
+        } else {
+            html += '<p style="text-align:center; color:#999;">لا توجد شركات مضافة.</p>';
+        }
+        container.innerHTML = html;
+    });
+}
+
+async function addNewCompany() {
+    var nameInput = document.getElementById('new-company-name');
+    var logoInput = document.getElementById('new-company-logo');
+    var name = nameInput.value.trim();
+    var logo = logoInput.value.trim();
+    
+    if (!name) return Swal.fire('تنبيه', 'أدخل اسم الشركة أولاً', 'warning');
+
+    Swal.fire({ title: 'جاري الإضافة...', allowOutsideClick: false, didOpen: function() { Swal.showLoading(); } });
+
+    var res = await _supabase.from('recharge_companies').insert([{ name: name, logo_url: logo || null }]);
+    
+    if (res.error) {
+        if (res.error.code === '23505') {
+            Swal.fire('تنبيه', 'هذه الشركة موجودة بالفعل', 'warning');
+        } else {
+            Swal.fire('خطأ', res.error.message, 'error');
+        }
+    } else {
+        Swal.fire('تم', 'تمت إضافة الشركة بنجاح', 'success');
+        nameInput.value = '';
+        logoInput.value = '';
+        loadAdminCompanies();
+    }
+}
+
+async function deleteCompany(id) {
+    var confirm = await Swal.fire({
+        title: 'تأكيد الحذف',
+        text: 'سيتم حذف هذه الشركة من قائمة التعبئة. هل أنت متأكد؟',
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonText: 'نعم، احذف',
+        cancelButtonText: 'تراجع'
+    });
+    if (!confirm.isConfirmed) return;
+
+    var res = await _supabase.from('recharge_companies').delete().eq('id', id);
+    if (res.error) return Swal.fire('خطأ', res.error.message, 'error');
+    
+    Swal.fire('تم', 'تم حذف الشركة', 'success');
+    loadAdminCompanies();
 }
 
 function showAddService() {
@@ -2795,6 +3089,7 @@ function renderAdmin() {
                                     c += '<div class="tab active" onclick="adminTab(this, \'a-serv\')">' + t('nav_services') + ' (' + (psRes.data ? psRes.data.length : 0) + ')</div>';
                                     c += '<div class="tab" onclick="adminTab(this, \'a-with\')">' + t('withdrawals') + ' (' + (pwRes.data ? pwRes.data.length : 0) + ')</div>';
                                     c += '<div class="tab" onclick="adminTab(this, \'a-trans\')">' + t('transfers') + ' (' + (ptRes.data ? ptRes.data.length : 0) + ')</div>';
+                                    c += '<div class="tab" onclick="adminTab(this, \'a-recharge-admin\')">تعبئة الاشتراكات</div>';
                                     c += '<div class="tab" onclick="adminTab(this, \'a-offers\')">💸 عروض (' + prCount + ')</div>';
                                     c += '<div class="tab" onclick="adminTab(this, \'a-escrow\')">🔒 المبالغ المحجوزة</div>'; 
                                     c += '<div class="tab" onclick="adminTab(this, \'a-devices\')">📱 الأجهزة</div>';
@@ -2824,6 +3119,7 @@ function renderAdmin() {
                                     c += '</div>';
                                     
                                     c += '<div id="a-offers" class="hidden"></div>';
+                                    c += '<div id="a-recharge-admin" class="admin-tab-content hidden"></div>';
                                     c += '<div id="a-escrow" class="hidden"></div>'; 
                                     c += '<div id="a-devices" class="hidden"></div>';
                                     c += '<div id="a-sessions" class="hidden"></div>';  // ✅ السطر الجديد
@@ -2833,6 +3129,7 @@ function renderAdmin() {
                                     c += '<div id="a-settings" class="hidden"></div>';
                                     c += '<div id="a-store" class="hidden"></div>';
                                     document.getElementById('page-admin').innerHTML = c;
+                                    loadAdminRechargePanel();
                                 });
                             });
                         });
