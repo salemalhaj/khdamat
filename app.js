@@ -1855,7 +1855,13 @@ function loadAdminCompanies() {
                 html += '<img src="' + imgUrl + '" onerror="this.src=\'https://cdn-icons-png.flaticon.com/512/3135/3135715.png\'" style="width:40px; height:40px; object-fit:contain; border-radius:5px;">';
                 html += '<strong>' + comp.name + '</strong>';
                 html += '</div>';
+                
+                // ✅ أضفنا زر التعديل هنا بجانب زر الحذف
+                html += '<div style="display:flex; gap:5px;">';
+                html += '<button class="btn btn-primary btn-sm" style="padding:2px 8px; font-size:12px;" onclick="editCompany(\'' + comp.id + '\', \'' + comp.name + '\', \'' + (comp.logo_url || '') + '\')">تعديل</button>';
                 html += '<button class="btn btn-danger btn-sm" style="padding:2px 8px; font-size:12px;" onclick="deleteCompany(\'' + comp.id + '\')">حذف</button>';
+                html += '</div>';
+                
                 html += '</div>';
             });
         } else {
@@ -1911,11 +1917,52 @@ async function deleteCompany(id) {
     var res = await _supabase.from('recharge_companies').delete().eq('id', id);
     
     if (res.error) {
-        Swal.fire('فشل الحذف', 'السبب: ' + res.error.message + '<br>الكود: ' + res.error.code, 'error');
+        Swal.fire('فشل الحذف', 'السبب: ' + res.error.message, 'error');
     } else {
         Swal.fire('تم', 'تم حذف الشركة بنجاح', 'success');
+        // ✅ التحديث يتم فقط إذا كان الصندوق موجوداً لمنع خطأ null
         if (document.getElementById('admin-companies-list')) {
             loadAdminCompanies(); 
+        }
+    }
+}
+
+async function editCompany(id, currentName, currentLogo) {
+    var { value: formValues } = await Swal.fire({
+        title: 'تعديل الشركة',
+        html:
+            '<input id="swal-edit-name" class="swal2-input" placeholder="اسم الشركة" value="' + currentName + '">' +
+            '<input id="swal-edit-logo" class="swal2-input" placeholder="رابط الشعار (اختياري)" value="' + currentLogo + '" dir="ltr">',
+        focusConfirm: false,
+        showCancelButton: true,
+        confirmButtonText: 'حفظ التعديلات',
+        cancelButtonText: 'تراجع',
+        preConfirm: () => {
+            return [
+                document.getElementById('swal-edit-name').value.trim(),
+                document.getElementById('swal-edit-logo').value.trim()
+            ]
+        }
+    });
+
+    if (formValues) {
+        var newName = formValues[0];
+        var newLogo = formValues[1];
+
+        if (!newName) return Swal.fire('تنبيه', 'اسم الشركة مطلوب', 'warning');
+
+        Swal.fire({ title: 'جاري الحفظ...', allowOutsideClick: false, didOpen: function() { Swal.showLoading(); } });
+
+        var res = await _supabase.from('recharge_companies').update({ 
+            name: newName, 
+            logo_url: newLogo || null 
+        }).eq('id', id);
+
+        if (res.error) {
+            Swal.fire('خطأ', res.error.message, 'error');
+        } else {
+            Swal.fire('تم', 'تم تعديل بيانات الشركة بنجاح', 'success');
+            loadAdminCompanies();
         }
     }
 }
