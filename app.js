@@ -1456,7 +1456,8 @@ async function renderRecharge() {
         companies.forEach(function(comp) {
             var imgUrl = comp.logo_url ? comp.logo_url : 'https://cdn-icons-png.flaticon.com/512/3135/3135715.png'; 
             c += '<div onclick="openCompanyForm(\'' + comp.name + '\')" style="cursor:pointer; text-align:center; background:#f8f9fa; padding:15px; border-radius:10px; border:1px solid #ddd; transition:0.3s; box-shadow:0 2px 4px rgba(0,0,0,0.05);">';
-            c += '<img src="' + imgUrl + '" style="width:60px; height:60px; object-fit:contain; margin-bottom:10px; border-radius:10px;">';
+            // إضافة onerror أيضاً هنا
+            c += '<img src="' + imgUrl + '" onerror="this.src=\'https://cdn-icons-png.flaticon.com/512/3135/3135715.png\'" style="width:60px; height:60px; object-fit:contain; margin-bottom:10px; border-radius:10px;">';
             c += '<div style="font-weight:bold; font-size:14px;">' + comp.name + '</div>';
             c += '</div>';
         });
@@ -1673,7 +1674,9 @@ async function cancelRechargeRequest(id) {
     });
     if (!confirm.isConfirmed) return;
 
-    var res = await _supabase.rpc('reject_recharge_request', { p_request_id: id });
+    // استدعاء الدالة الجديدة الخاصة بالإلغاء
+    var res = await _supabase.rpc('cancel_recharge_request', { p_request_id: id });
+    
     if (!res.error) {
         Swal.fire('تم', 'تم إلغاء الطلب وإرجاع المبلغ.', 'success');
         renderRecharge();
@@ -1683,23 +1686,43 @@ async function cancelRechargeRequest(id) {
 }
 
 function loadAdminRechargeRequests() {
-    var container = document.getElementById('a-recharge');
-    if (!container) return;
-    container.innerHTML = '<div class="card"><p>جاري التحميل...</p></div>';
+    // ✅ تصحيح اسم الحاوية لتطابق الـ ID الموجود في دالة الإدارة
+    var container = document.getElementById('a-recharge-admin');
+    if (!container) return; 
+    
+    container.innerHTML = '<div style="text-align:center; padding:10px;"><i class="fa-solid fa-spinner fa-spin"></i> جاري التحميل...</div>';
 
-    _supabase.from('recharge_requests').select('*, profiles(full_name, phone)').in('status', ['pending', 'processing']).order('created_at', { ascending: false }).then(function(res) {
-        var html = '<div class="card" style="padding:15px;"><h4 style="margin-bottom:15px;">طلبات التعبئة</h4>';
+    _supabase.from('recharge_requests')
+    .select('*, profiles(full_name, phone)')
+    .in('status', ['pending', 'processing'])
+    .order('created_at', { ascending: false })
+    .then(function(res) {
+        
+        // التحقق من وجود خطأ في الاتصال
+        if (res.error) {
+            container.innerHTML = '<p style="color:red; text-align:center;">حدث خطأ: ' + res.error.message + '</p>';
+            return;
+        }
+
+        var html = '';
         if (res.data && res.data.length > 0) {
             res.data.forEach(function(r) {
                 var bg = r.status === 'processing' ? '#e3f2fd' : '#fff';
+                
+                // ✅ حماية في حال كان حساب العميل محذوفاً أو غير موجود
+                var clientName = r.profiles ? r.profiles.full_name : 'غير معروف';
+                var clientPhone = r.profiles ? r.profiles.phone : 'غير متوفر';
+
                 html += '<div style="border:1px solid #ddd; border-radius:10px; padding:15px; margin-bottom:10px; background:' + bg + ';">';
-                html += '<strong>العميل: ' + r.profiles.full_name + '</strong> (' + r.profiles.phone + ')<br>';
+                html += '<strong>العميل: ' + clientName + '</strong> (' + clientPhone + ')<br>';
                 html += '<span>الشركة: <b>' + r.company_name + '</b></span><br>';
                 
                 if (r.method === 'phone') {
+                    html += '<span>طريقة التعبئة: <b>رقم الهاتف</b></span><br>';
                     html += '<span>الهاتف: <b>' + r.target_phone + '</b></span><br>';
                     if(r.subscriber_name) html += '<span>اسم المشترك: ' + r.subscriber_name + '</span><br>';
                 } else {
+                    html += '<span>طريقة التعبئة: <b>بيانات العقد</b></span><br>';
                     html += '<div style="background:#fff3cd; padding:10px; border-radius:5px; margin:5px 0;">';
                     html += '<span>المستخدم: <b>' + r.target_username + '</b></span><br>';
                     html += '<span>كلمة المرور: <b>' + r.target_password + '</b></span></div>';
@@ -1714,11 +1737,13 @@ function loadAdminRechargeRequests() {
                 } else if (r.status === 'processing') {
                     html += '<button class="btn btn-accent btn-sm" onclick="completeRechargeRequest(\'' + r.id + '\')">تمت التعبئة (تحويل المبلغ)</button>';
                 }
-                html += '<button class="btn btn-danger btn-sm" onclick="rejectRechargeRequest(\'' + r.id + '\')">رفض</button>';
+                html += '<button class="btn btn-danger btn-sm" onclick="rejectRechargeRequest(\'' + r.id + '\')">رفض وإرجاع المبلغ</button>';
                 html += '</div></div>';
             });
-        } else { html += '<p style="text-align:center; color:#999;">لا توجد طلبات.</p>'; }
-        html += '</div>';
+        } else { 
+            html += '<p style="text-align:center; color:#999; padding:20px;">لا توجد طلبات جديدة حالياً.</p>'; 
+        }
+        
         container.innerHTML = html;
     });
 }
@@ -1907,10 +1932,13 @@ function loadAdminCompanies() {
         var html = '';
         if (res.data && res.data.length > 0) {
             res.data.forEach(function(comp) {
+                // رابط الصورة الافتراضي إذا لم يكن هناك صورة أو إذا انكسر الرابط
                 var imgUrl = comp.logo_url ? comp.logo_url : 'https://cdn-icons-png.flaticon.com/512/3135/3135715.png';
+                
                 html += '<div style="display:flex; align-items:center; justify-content:space-between; border-bottom:1px solid #eee; padding:10px 0;">';
                 html += '<div style="display:flex; align-items:center; gap:10px;">';
-                html += '<img src="' + imgUrl + '" style="width:40px; height:40px; object-fit:contain; border-radius:5px;">';
+                // إضافة onerror لتغيير الصورة لصورة افتراضية في حال فشل تحميل الرابط
+                html += '<img src="' + imgUrl + '" onerror="this.src=\'https://cdn-icons-png.flaticon.com/512/3135/3135715.png\'" style="width:40px; height:40px; object-fit:contain; border-radius:5px;">';
                 html += '<strong>' + comp.name + '</strong>';
                 html += '</div>';
                 html += '<button class="btn btn-danger btn-sm" style="padding:2px 8px; font-size:12px;" onclick="deleteCompany(\'' + comp.id + '\')">حذف</button>';
@@ -1933,26 +1961,31 @@ async function addNewCompany() {
 
     Swal.fire({ title: 'جاري الإضافة...', allowOutsideClick: false, didOpen: function() { Swal.showLoading(); } });
 
-    var res = await _supabase.from('recharge_companies').insert([{ name: name, logo_url: logo || null }]);
-    
-    if (res.error) {
-        if (res.error.code === '23505') {
-            Swal.fire('تنبيه', 'هذه الشركة موجودة بالفعل', 'warning');
+    try {
+        // إضافة الشركة
+        var res = await _supabase.from('recharge_companies').insert([{ name: name, logo_url: logo || null }]);
+        
+        if (res.error) {
+            if (res.error.code === '23505') {
+                Swal.fire('تنبيه', 'هذه الشركة موجودة بالفعل', 'warning');
+            } else {
+                Swal.fire('خطأ', res.error.message, 'error');
+            }
         } else {
-            Swal.fire('خطأ', res.error.message, 'error');
+            Swal.fire('تم', 'تمت إضافة الشركة بنجاح', 'success');
+            nameInput.value = '';
+            logoInput.value = '';
+            loadAdminCompanies();
         }
-    } else {
-        Swal.fire('تم', 'تمت إضافة الشركة بنجاح', 'success');
-        nameInput.value = '';
-        logoInput.value = '';
-        loadAdminCompanies();
+    } catch (err) {
+        Swal.fire('خطأ غير متوقع', err.message, 'error');
     }
 }
 
 async function deleteCompany(id) {
     var confirm = await Swal.fire({
         title: 'تأكيد الحذف',
-        text: 'سيتم حذف هذه الشركة من قائمة التعبئة. هل أنت متأكد؟',
+        text: 'سيتم حذف هذه الشركة من قائمة التعبئة نهائياً.',
         icon: 'warning',
         showCancelButton: true,
         confirmButtonText: 'نعم، احذف',
@@ -1961,10 +1994,14 @@ async function deleteCompany(id) {
     if (!confirm.isConfirmed) return;
 
     var res = await _supabase.from('recharge_companies').delete().eq('id', id);
-    if (res.error) return Swal.fire('خطأ', res.error.message, 'error');
     
-    Swal.fire('تم', 'تم حذف الشركة', 'success');
-    loadAdminCompanies();
+    if (res.error) {
+        // إظهار تفاصيل الخطأ بالضبط
+        Swal.fire('فشل الحذف', 'السبب: ' + res.error.message + '<br>الكود: ' + res.error.code, 'error');
+    } else {
+        Swal.fire('تم', 'تم حذف الشركة بنجاح', 'success');
+        loadAdminCompanies(); 
+    }
 }
 
 function showAddService() {
@@ -3089,11 +3126,14 @@ function renderAdmin() {
                                     c += '<div class="tab active" onclick="adminTab(this, \'a-serv\')">' + t('nav_services') + ' (' + (psRes.data ? psRes.data.length : 0) + ')</div>';
                                     c += '<div class="tab" onclick="adminTab(this, \'a-with\')">' + t('withdrawals') + ' (' + (pwRes.data ? pwRes.data.length : 0) + ')</div>';
                                     c += '<div class="tab" onclick="adminTab(this, \'a-trans\')">' + t('transfers') + ' (' + (ptRes.data ? ptRes.data.length : 0) + ')</div>';
-                                    c += '<div class="tab" onclick="adminTab(this, \'a-recharge-admin\')">تعبئة الاشتراكات</div>';
+                                    
+                                    // ✅ تعديل زر التبويب ليستدعي دالة التحميل عند الضغط
+                                    c += '<div class="tab" onclick="adminTab(this, \'a-recharge-admin\'); setTimeout(loadAdminRechargePanel, 50);">تعبئة الاشتراكات</div>';
+                                    
                                     c += '<div class="tab" onclick="adminTab(this, \'a-offers\')">💸 عروض (' + prCount + ')</div>';
                                     c += '<div class="tab" onclick="adminTab(this, \'a-escrow\')">🔒 المبالغ المحجوزة</div>'; 
                                     c += '<div class="tab" onclick="adminTab(this, \'a-devices\')">📱 الأجهزة</div>';
-                                    c += '<div class="tab" onclick="adminTab(this, \'a-sessions\')">🖥️ الجلسات</div>';  // ✅ السطر الجديد
+                                    c += '<div class="tab" onclick="adminTab(this, \'a-sessions\')">🖥️ الجلسات</div>';
                                     c += '<div class="tab" onclick="adminTab(this, \'a-cards\')">' + t('cards') + '</div>';
                                     c += '<div class="tab" onclick="adminTab(this, \'a-users\')">مستخدمون</div>';
                                     c += '<div class="tab" onclick="adminTab(this, \'a-ads\')">الإعلانات</div>';
@@ -3119,17 +3159,22 @@ function renderAdmin() {
                                     c += '</div>';
                                     
                                     c += '<div id="a-offers" class="hidden"></div>';
+                                    
+                                    // ✅ حاوية التبويب الجديد
                                     c += '<div id="a-recharge-admin" class="admin-tab-content hidden"></div>';
+                                    
                                     c += '<div id="a-escrow" class="hidden"></div>'; 
                                     c += '<div id="a-devices" class="hidden"></div>';
-                                    c += '<div id="a-sessions" class="hidden"></div>';  // ✅ السطر الجديد
+                                    c += '<div id="a-sessions" class="hidden"></div>';
                                     c += '<div id="a-cards" class="hidden"><div class="card" style="padding:15px; margin-bottom:15px;"><h4 style="margin-bottom:10px;">توليد بطاقات جديدة</h4><input type="number" id="gen-amt" placeholder="' + t('card_value') + '"><input type="number" id="gen-cnt" placeholder="' + t('count') + '" value="1"><button class="btn btn-accent" onclick="generateCards()">' + t('generate') + '</button><div id="cards-out" style="margin-top:10px; font-family:monospace; font-size:12px; color:green;"></div></div><div class="card" style="padding:15px;"><h4 style="margin-bottom:10px;">سجل البطاقات</h4><div id="cards-list" style="font-size:13px;">جاري التحميل...</div></div></div>';
                                     c += '<div id="a-users" class="hidden"></div>';
                                     c += '<div id="a-ads" class="hidden"></div>';
                                     c += '<div id="a-settings" class="hidden"></div>';
                                     c += '<div id="a-store" class="hidden"></div>';
+                                    
                                     document.getElementById('page-admin').innerHTML = c;
-                                    loadAdminRechargePanel();
+                                    
+                                    // ❌ حذفنا السطر القديم loadAdminRechargePanel(); من هنا لأنه كان يسبب الخطأ
                                 });
                             });
                         });
