@@ -1728,62 +1728,78 @@ function loadAdminRechargePanel() {
 // ==========================================
 // 3. دوال إدارة طلبات التعبئة (النسخة النظيفة الوحيدة)
 // ==========================================
-function loadAdminRechargeRequests() {
+async function loadAdminRechargeRequests() {
     var container = document.getElementById('admin-recharge-requests');
     if (!container) return; 
     
     container.innerHTML = '<div style="text-align:center; padding:10px;"><i class="fa-solid fa-spinner fa-spin"></i> جاري التحميل...</div>';
 
-    _supabase.from('recharge_requests')
-    .select('*, profiles(full_name, phone)')
-    .in('status', ['pending', 'processing'])
-    .order('created_at', { ascending: false })
-    .then(function(res) {
+    try {
+        // 1. جلب الطلبات فقط (بدون بيانات المستخدم)
+        var res = await _supabase.from('recharge_requests')
+            .select('*')
+            .in('status', ['pending', 'processing'])
+            .order('created_at', { ascending: false });
+
+        if (res.error) throw new Error(res.error.message);
+
+        var requests = res.data || [];
         
-        if (res.error) {
-            container.innerHTML = '<p style="color:red; text-align:center;">حدث خطأ: ' + res.error.message + '</p>';
+        if (requests.length === 0) {
+            container.innerHTML = '<p style="text-align:center; color:#999; padding:20px;">لا توجد طلبات جديدة حالياً.</p>';
             return;
         }
 
-        var html = '';
-        if (res.data && res.data.length > 0) {
-            res.data.forEach(function(r) {
-                var bg = r.status === 'processing' ? '#e3f2fd' : '#fff';
-                var clientName = r.profiles ? r.profiles.full_name : 'غير معروف';
-                var clientPhone = r.profiles ? r.profiles.phone : 'غير متوفر';
-
-                html += '<div style="border:1px solid #ddd; border-radius:10px; padding:15px; margin-bottom:10px; background:' + bg + ';">';
-                html += '<strong>العميل: ' + clientName + '</strong> (' + clientPhone + ')<br>';
-                html += '<span>الشركة: <b>' + r.company_name + '</b></span><br>';
-                
-                if (r.method === 'phone') {
-                    html += '<span>طريقة التعبئة: <b>رقم الهاتف</b></span><br>';
-                    html += '<span>الهاتف: <b>' + r.target_phone + '</b></span><br>';
-                    if(r.subscriber_name) html += '<span>اسم المشترك: ' + r.subscriber_name + '</span><br>';
-                } else {
-                    html += '<span>طريقة التعبئة: <b>بيانات العقد</b></span><br>';
-                    html += '<div style="background:#fff3cd; padding:10px; border-radius:5px; margin:5px 0;">';
-                    html += '<span>المستخدم: <b>' + r.target_username + '</b></span><br>';
-                    html += '<span>كلمة المرور: <b>' + r.target_password + '</b></span></div>';
-                }
-                
-                html += '<div style="margin:5px 0; font-size:14px;">الباقة: <b>' + r.package_amount + ' د.ل</b> | المدة: <b>' + r.duration_months + ' شهر</b></div>';
-                html += '<div style="font-size:18px; font-weight:bold; color:var(--accent);">الإجمالي: ' + r.total_amount + ' د.ل</div>';
-
-                html += '<div style="margin-top:10px; display:flex; gap:5px; flex-wrap:wrap;">';
-                if (r.status === 'pending') {
-                    html += '<button class="btn btn-primary btn-sm" onclick="processRechargeRequest(\'' + r.id + '\')">موافقة</button>';
-                } else if (r.status === 'processing') {
-                    html += '<button class="btn btn-accent btn-sm" onclick="completeRechargeRequest(\'' + r.id + '\')">تمت التعبئة</button>';
-                }
-                html += '<button class="btn btn-danger btn-sm" onclick="rejectRechargeRequest(\'' + r.id + '\')">رفض</button>';
-                html += '</div></div>';
-            });
-        } else { 
-            html += '<p style="text-align:center; color:#999; padding:20px;">لا توجد طلبات جديدة حالياً.</p>'; 
+        // 2. جلب بيانات المستخدمين لهذه الطلبات
+        var userIds = requests.map(r => r.user_id);
+        var profilesRes = await _supabase.from('profiles').select('id, full_name, phone').in('id', userIds);
+        
+        var profiles = {};
+        if (profilesRes.data) {
+            profilesRes.data.forEach(p => { profiles[p.id] = p; });
         }
+
+        // 3. بناء واجهة العرض
+        var html = '';
+        requests.forEach(function(r) {
+            var bg = r.status === 'processing' ? '#e3f2fd' : '#fff';
+            var profile = profiles[r.user_id];
+            var clientName = profile ? profile.full_name : 'غير معروف';
+            var clientPhone = profile ? profile.phone : 'غير متوفر';
+
+            html += '<div style="border:1px solid #ddd; border-radius:10px; padding:15px; margin-bottom:10px; background:' + bg + ';">';
+            html += '<strong>العميل: ' + clientName + '</strong> (' + clientPhone + ')<br>';
+            html += '<span>الشركة: <b>' + r.company_name + '</b></span><br>';
+            
+            if (r.method === 'phone') {
+                html += '<span>طريقة التعبئة: <b>رقم الهاتف</b></span><br>';
+                html += '<span>الهاتف: <b>' + r.target_phone + '</b></span><br>';
+                if(r.subscriber_name) html += '<span>اسم المشترك: ' + r.subscriber_name + '</span><br>';
+            } else {
+                html += '<span>طريقة التعبئة: <b>بيانات العقد</b></span><br>';
+                html += '<div style="background:#fff3cd; padding:10px; border-radius:5px; margin:5px 0;">';
+                html += '<span>المستخدم: <b>' + r.target_username + '</b></span><br>';
+                html += '<span>كلمة المرور: <b>' + r.target_password + '</b></span></div>';
+            }
+            
+            html += '<div style="margin:5px 0; font-size:14px;">الباقة: <b>' + r.package_amount + ' د.ل</b> | المدة: <b>' + r.duration_months + ' شهر</b></div>';
+            html += '<div style="font-size:18px; font-weight:bold; color:var(--accent);">الإجمالي: ' + r.total_amount + ' د.ل</div>';
+
+            html += '<div style="margin-top:10px; display:flex; gap:5px; flex-wrap:wrap;">';
+            if (r.status === 'pending') {
+                html += '<button class="btn btn-primary btn-sm" onclick="processRechargeRequest(\'' + r.id + '\')">موافقة</button>';
+            } else if (r.status === 'processing') {
+                html += '<button class="btn btn-accent btn-sm" onclick="completeRechargeRequest(\'' + r.id + '\')">تمت التعبئة</button>';
+            }
+            html += '<button class="btn btn-danger btn-sm" onclick="rejectRechargeRequest(\'' + r.id + '\')">رفض</button>';
+            html += '</div></div>';
+        });
+        
         container.innerHTML = html;
-    });
+
+    } catch (err) {
+        container.innerHTML = '<p style="color:red; text-align:center;">حدث خطأ: ' + err.message + '</p>';
+    }
 }
 
 async function processRechargeRequest(id) {
