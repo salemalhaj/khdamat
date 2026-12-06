@@ -1686,8 +1686,8 @@ async function cancelRechargeRequest(id) {
 }
 
 function loadAdminRechargeRequests() {
-    // ✅ تصحيح اسم الحاوية لتطابق الـ ID الموجود في دالة الإدارة
-    var container = document.getElementById('a-recharge-admin');
+    // ✅ تصحيح اسم الحاوية ليكون الصندوق الفرعي المخصص للطلبات فقط
+    var container = document.getElementById('admin-recharge-requests');
     if (!container) return; 
     
     container.innerHTML = '<div style="text-align:center; padding:10px;"><i class="fa-solid fa-spinner fa-spin"></i> جاري التحميل...</div>';
@@ -1698,7 +1698,6 @@ function loadAdminRechargeRequests() {
     .order('created_at', { ascending: false })
     .then(function(res) {
         
-        // التحقق من وجود خطأ في الاتصال
         if (res.error) {
             container.innerHTML = '<p style="color:red; text-align:center;">حدث خطأ: ' + res.error.message + '</p>';
             return;
@@ -1709,7 +1708,6 @@ function loadAdminRechargeRequests() {
             res.data.forEach(function(r) {
                 var bg = r.status === 'processing' ? '#e3f2fd' : '#fff';
                 
-                // ✅ حماية في حال كان حساب العميل محذوفاً أو غير موجود
                 var clientName = r.profiles ? r.profiles.full_name : 'غير معروف';
                 var clientPhone = r.profiles ? r.profiles.phone : 'غير متوفر';
 
@@ -1993,6 +1991,8 @@ async function deleteCompany(id) {
     });
     if (!confirm.isConfirmed) return;
 
+    Swal.fire({ title: 'جاري الحذف...', allowOutsideClick: false, didOpen: function() { Swal.showLoading(); } });
+
     var res = await _supabase.from('recharge_companies').delete().eq('id', id);
     
     if (res.error) {
@@ -2000,7 +2000,11 @@ async function deleteCompany(id) {
         Swal.fire('فشل الحذف', 'السبب: ' + res.error.message + '<br>الكود: ' + res.error.code, 'error');
     } else {
         Swal.fire('تم', 'تم حذف الشركة بنجاح', 'success');
-        loadAdminCompanies(); 
+        
+        // ✅ حماية: تحديث القائمة فقط إذا كان الصندوق موجوداً في الشاشة
+        if (document.getElementById('admin-companies-list')) {
+            loadAdminCompanies(); 
+        }
     }
 }
 
@@ -3190,8 +3194,8 @@ function adminTab(el, id) {
     for (var i = 0; i < tabs.length; i++) tabs[i].classList.remove('active');
     el.classList.add('active');
     
-    // ✅ أضفنا 'a-sessions' إلى القائمة
-    var contents = ['a-serv', 'a-with', 'a-trans', 'a-offers', 'a-escrow', 'a-devices', 'a-cards', 'a-users', 'a-ads', 'a-settings', 'a-store', 'a-sessions'];
+    // ✅ أضفنا 'a-recharge-admin' إلى قائمة التبويبات ليتم إخفاؤها
+    var contents = ['a-serv', 'a-with', 'a-trans', 'a-offers', 'a-escrow', 'a-devices', 'a-cards', 'a-users', 'a-ads', 'a-settings', 'a-store', 'a-sessions', 'a-recharge-admin'];
     for (var j = 0; j < contents.length; j++) {
         var e = document.getElementById(contents[j]);
         if (e) e.classList.add('hidden');
@@ -3208,7 +3212,10 @@ function adminTab(el, id) {
     if (id === 'a-ads') loadAdminAds();
     if (id === 'a-settings') loadAdminSettings();
     if (id === 'a-store') loadAdminStore();
-    if (id === 'a-sessions') loadSessions();  // ✅ السطر الجديد
+    if (id === 'a-sessions') loadSessions();
+    
+    // ✅ إضافة استدعاء دالة التعبئة عند الضغط على تبويبها
+    if (id === 'a-recharge-admin') loadAdminRechargePanel();
 }
 
 function loadAdminEscrow() {
