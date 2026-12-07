@@ -1549,9 +1549,13 @@ function openCompanyForm(companyName) {
 // 3. دالة العودة لقائمة الشركات
 // ==========================================
 function backToCompanies() {
-    document.getElementById('company-form-container').classList.add('hidden');
-    document.getElementById('companies-selection-view').classList.remove('hidden');
-    document.getElementById('history-card').classList.remove('hidden');
+    var formContainer = document.getElementById('company-form-container');
+    var companiesView = document.getElementById('companies-selection-view');
+    var historyCard = document.getElementById('history-card');
+    
+    if (formContainer) formContainer.classList.add('hidden');
+    if (companiesView) companiesView.classList.remove('hidden');
+    if (historyCard) historyCard.classList.remove('hidden');
 }
 
 // ==========================================
@@ -1856,10 +1860,11 @@ function loadAdminCompanies() {
                 html += '<strong>' + comp.name + '</strong>';
                 html += '</div>';
                 
-                // ✅ أضفنا زر التعديل هنا بجانب زر الحذف
                 html += '<div style="display:flex; gap:5px;">';
-                html += '<button class="btn btn-primary btn-sm" style="padding:2px 8px; font-size:12px;" onclick="editCompany(\'' + comp.id + '\', \'' + comp.name + '\', \'' + (comp.logo_url || '') + '\')">تعديل</button>';
-                html += '<button class="btn btn-danger btn-sm" style="padding:2px 8px; font-size:12px;" onclick="deleteCompany(\'' + comp.id + '\')">حذف</button>';
+                // زر التعديل
+                html += '<button type="button" class="btn btn-primary btn-sm" style="padding:2px 8px; font-size:12px;" onclick="editCompany(\'' + comp.id + '\', \'' + comp.name + '\', \'' + (comp.logo_url || '') + '\')">تعديل</button>';
+                // زر الحذف (أضفنا type="button" لمنع أي تعارض)
+                html += '<button type="button" class="btn btn-danger btn-sm" style="padding:2px 8px; font-size:12px;" onclick="deleteCompany(\'' + comp.id + '\')">حذف</button>';
                 html += '</div>';
                 
                 html += '</div>';
