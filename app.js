@@ -1486,16 +1486,16 @@ function openCompanyForm(companyName) {
         var historyCard = document.getElementById('history-card');
         var container = document.getElementById('company-form-container');
         
-        if (!container) { alert("خطأ: صندوق الفورم غير موجود في الصفحة!"); return; }
+        if (!container) { alert("خطأ: صندوق الفورم غير موجود!"); return; }
 
         if (companiesView) companiesView.classList.add('hidden');
         if (historyCard) historyCard.classList.add('hidden');
         
         container.classList.remove('hidden');
 
-        // ... (باقي كود بناء الفورم كما هو تماماً، لا تغيره) ...
         var f = '<div class="card">';
-        f += '<button type="button" class="btn btn-outline btn-sm" onclick="backToCompanies()" style="margin-bottom:15px; padding:5px 10px;"><i class="fa-solid fa-arrow-right"></i> عودة للشركات</button>';
+        // ✅ هنا وضعنا زر العودة مع التنبيه المباشر
+        f += '<button type="button" class="btn btn-outline btn-sm" onclick="alert(\'تم الضغط على زر العودة!\'); backToCompanies();" style="margin-bottom:15px; padding:5px 10px;"><i class="fa-solid fa-arrow-right"></i> عودة للشركات</button>';
         f += '<h3 style="color:var(--primary); margin-bottom:15px;">تعبئة اشتراك ' + companyName + '</h3>';
         
         f += '<label style="font-weight:bold; display:block; margin-bottom:5px;">طريقة التعبئة:</label>';
@@ -1546,8 +1546,6 @@ function openCompanyForm(companyName) {
 
         container.innerHTML = f;
         
-        alert("تم فتح الفورم بنجاح!");
-
     } catch (error) {
         alert("حدث خطأ أثناء فتح الفورم: " + error.message);
     }
@@ -1563,8 +1561,8 @@ function backToCompanies() {
         var formContainer = document.getElementById('company-form-container');
         var companiesView = document.getElementById('companies-selection-view');
         
-        if (!formContainer) { alert("خطأ: لم يتم العثور على صندوق الفورم (company-form-container)"); return; }
-        if (!companiesView) { alert("خطأ: لم يتم العثور على قائمة الشركات (companies-selection-view)"); return; }
+        if (!formContainer) { alert("خطأ: لم يتم العثور على صندوق الفورم"); return; }
+        if (!companiesView) { alert("خطأ: لم يتم العثور على قائمة الشركات"); return; }
 
         formContainer.classList.add('hidden');
         companiesView.classList.remove('hidden');
@@ -2591,7 +2589,7 @@ function editChatMessage(msgId, currentText) {
 // ============================================================
 
 // ✅ منتقي الإيموجي
-var chatEmojis = ['😀','😁','😂','🤣','😊','😍','😘','😎','🤔','😅','😢','😭','😡','👍','👎','🙏','👏','💪','❤️','💔','🔥','⭐','✅','❌','🎉','🎁','💰','💸','📱','📞','📧','📷','🎤','🎵','⏰','⏳','🔔','📌','📍','🚀'];
+var chatEmojis = ['😀','😁','😂','🤣','😊','😍','😘','😎','🤔','😅','😢','😭','😡','👍','👎','🙏','👏','💪','❤️','💔','🔥','⭐','✅','❌','🎉','🎁','💰','💸','📱','📞','📧','📷','🎤','🎵','⏰','⏳','🔔','??','📍','🚀'];
 function toggleEmojiPicker() {
     var container = document.getElementById('emoji-picker-container');
     var picker = document.getElementById('emoji-picker');
