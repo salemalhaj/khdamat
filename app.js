@@ -1481,15 +1481,18 @@ async function renderRecharge() {
 // 2. دالة فتح فورم الشركة عند الضغط على الأيقونة
 // ==========================================
 function openCompanyForm(companyName) {
-    // إخفاء قائمة الشركات
-    document.getElementById('companies-selection-view').classList.add('hidden');
-    document.getElementById('history-card').classList.add('hidden');
-    
+    var companiesView = document.getElementById('companies-selection-view');
+    var historyCard = document.getElementById('history-card');
     var container = document.getElementById('company-form-container');
+    
+    if (companiesView) companiesView.classList.add('hidden');
+    if (historyCard) historyCard.classList.add('hidden');
+    if (!container) return; 
+    
     container.classList.remove('hidden');
 
     var f = '<div class="card">';
-    f += '<button class="btn btn-outline btn-sm" onclick="backToCompanies()" style="margin-bottom:15px; padding:5px 10px;"><i class="fa-solid fa-arrow-right"></i> عودة للشركات</button>';
+    f += '<button type="button" class="btn btn-outline btn-sm" onclick="backToCompanies()" style="margin-bottom:15px; padding:5px 10px;"><i class="fa-solid fa-arrow-right"></i> عودة للشركات</button>';
     f += '<h3 style="color:var(--primary); margin-bottom:15px;">تعبئة اشتراك ' + companyName + '</h3>';
     
     f += '<label style="font-weight:bold; display:block; margin-bottom:5px;">طريقة التعبئة:</label>';
@@ -1498,13 +1501,11 @@ function openCompanyForm(companyName) {
     f += '<option value="login">تعبئة ببيانات العقد (Username & Password)</option>';
     f += '</select>';
 
-    // حقول طريقة الهاتف
     f += '<div id="recharge-phone-section">';
     f += '<input type="text" id="recharge-phone" placeholder="رقم الهاتف المسجل بالعقد" style="margin-bottom:10px;">';
     f += '<input type="text" id="recharge-subscriber-name" placeholder="اسم المشترك (اختياري)" style="margin-bottom:10px;">';
     f += '</div>';
 
-    // حقول طريقة بيانات العقد
     f += '<div id="recharge-login-section" class="hidden">';
     f += '<div style="background:rgba(231,76,60,0.1); border-right:4px solid #e74c3c; padding:10px; border-radius:5px; margin-bottom:10px; font-size:12px; color:#c0392b;">';
     f += '<i class="fa-solid fa-shield-halved"></i> <b>تنبيه:</b> هذه بيانات حساسة، يرجى التأكد منها قبل الإرسال.';
@@ -1513,7 +1514,6 @@ function openCompanyForm(companyName) {
     f += '<input type="password" id="recharge-password" placeholder="كلمة المرور (Password)" style="margin-bottom:10px;">';
     f += '</div>';
 
-    // حقول الباقة والمدة
     f += '<label style="font-weight:bold; display:block; margin-bottom:5px;">الباقة (د.ل):</label>';
     f += '<input type="number" id="recharge-package" placeholder="مثلاً: 45 أو 80" oninput="calculateRechargeTotal()" style="margin-bottom:5px;">';
     
@@ -1532,14 +1532,13 @@ function openCompanyForm(companyName) {
     f += '<button type="button" class="btn btn-sm btn-outline" style="padding:5px 10px; font-size:12px;" onclick="setDuration(12)">سنة</button>';
     f += '</div>';
 
-    // الإجمالي
     f += '<div style="background:var(--bg); padding:15px; border-radius:10px; margin-bottom:15px; text-align:center;">';
     f += '<span style="font-size:14px; font-weight:bold;">الإجمالي: </span>';
     f += '<span id="recharge-total-display" style="font-size:24px; font-weight:bold; color:var(--accent);">0.00</span>';
     f += '<span style="font-size:14px; font-weight:bold;"> د.ل</span>';
     f += '</div>';
 
-    f += '<button class="btn btn-primary" onclick="submitRechargeRequest(\'' + companyName + '\')">حجز المبلغ وإرسال الطلب</button>';
+    f += '<button type="button" class="btn btn-primary" onclick="submitRechargeRequest(\'' + companyName + '\')">حجز المبلغ وإرسال الطلب</button>';
     f += '</div>';
 
     container.innerHTML = f;
@@ -1917,18 +1916,23 @@ async function deleteCompany(id) {
     });
     if (!confirm.isConfirmed) return;
 
-    Swal.fire({ title: 'جاري الحذف...', allowOutsideClick: false, didOpen: function() { Swal.showLoading(); } });
+    try {
+        Swal.fire({ title: 'جاري الحذف...', allowOutsideClick: false, didOpen: function() { Swal.showLoading(); } });
 
-    var res = await _supabase.from('recharge_companies').delete().eq('id', id);
-    
-    if (res.error) {
-        Swal.fire('فشل الحذف', 'السبب: ' + res.error.message, 'error');
-    } else {
-        Swal.fire('تم', 'تم حذف الشركة بنجاح', 'success');
-        // ✅ التحديث يتم فقط إذا كان الصندوق موجوداً لمنع خطأ null
-        if (document.getElementById('admin-companies-list')) {
-            loadAdminCompanies(); 
+        var res = await _supabase.from('recharge_companies').delete().eq('id', id);
+        
+        if (res.error) {
+            Swal.fire('فشل الحذف', 'السبب: ' + res.error.message, 'error');
+        } else {
+            Swal.fire('تم', 'تم حذف الشركة بنجاح', 'success');
+            // تحديث القائمة فقط إذا كان الصندوق موجوداً
+            var container = document.getElementById('admin-companies-list');
+            if (container) {
+                loadAdminCompanies(); 
+            }
         }
+    } catch (err) {
+        Swal.fire('خطأ غير متوقع', err.message, 'error');
     }
 }
 
