@@ -1925,9 +1925,9 @@ async function deleteCompany(id) {
             Swal.fire('فشل الحذف', 'السبب: ' + res.error.message, 'error');
         } else {
             Swal.fire('تم', 'تم حذف الشركة بنجاح', 'success');
-            // تحديث القائمة فقط إذا كان الصندوق موجوداً
-            var container = document.getElementById('admin-companies-list');
-            if (container) {
+            
+            // ✅ تحديث القائمة فقط إذا كان الصندوق موجوداً
+            if (document.getElementById('admin-companies-list')) {
                 loadAdminCompanies(); 
             }
         }
