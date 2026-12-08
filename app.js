@@ -1488,14 +1488,16 @@ function openCompanyForm(companyName) {
         
         if (!container) { alert("خطأ: صندوق الفورم غير موجود!"); return; }
 
-        if (companiesView) companiesView.classList.add('hidden');
-        if (historyCard) historyCard.classList.add('hidden');
+        // ✅ إخفاء القائمة بالقوة بدلاً من الكلاس
+        if (companiesView) companiesView.style.display = 'none';
+        if (historyCard) historyCard.style.display = 'none';
         
-        container.classList.remove('hidden');
+        // ✅ إظهار الفورم بالقوة
+        container.style.display = 'block';
 
         var f = '<div class="card">';
-        // ✅ هنا وضعنا زر العودة مع التنبيه المباشر
-        f += '<button type="button" class="btn btn-outline btn-sm" onclick="alert(\'تم الضغط على زر العودة!\'); backToCompanies();" style="margin-bottom:15px; padding:5px 10px;"><i class="fa-solid fa-arrow-right"></i> عودة للشركات</button>';
+        // ✅ زر العودة (يستدعي الدالة التي تظهر التنبيهات)
+        f += '<button type="button" class="btn btn-outline btn-sm" onclick="backToCompanies()" style="margin-bottom:15px; padding:5px 10px;"><i class="fa-solid fa-arrow-right"></i> عودة للشركات</button>';
         f += '<h3 style="color:var(--primary); margin-bottom:15px;">تعبئة اشتراك ' + companyName + '</h3>';
         
         f += '<label style="font-weight:bold; display:block; margin-bottom:5px;">طريقة التعبئة:</label>';
@@ -1555,25 +1557,29 @@ function openCompanyForm(companyName) {
 // 3. دالة العودة لقائمة الشركات
 // ==========================================
 function backToCompanies() {
-    try {
-        alert("1. تم الضغط على زر العودة! جاري إخفاء الفورم...");
-        
-        var formContainer = document.getElementById('company-form-container');
-        var companiesView = document.getElementById('companies-selection-view');
-        
-        if (!formContainer) { alert("خطأ: لم يتم العثور على صندوق الفورم"); return; }
-        if (!companiesView) { alert("خطأ: لم يتم العثور على قائمة الشركات"); return; }
-
-        formContainer.classList.add('hidden');
-        companiesView.classList.remove('hidden');
-        
-        var historyCard = document.getElementById('history-card');
-        if (historyCard) historyCard.classList.remove('hidden');
-        
-        alert("2. تمت العودة بنجاح!");
-    } catch (error) {
-        alert("حدث خطأ غير متوقع: " + error.message);
+    alert("1. الدالة بدأت العمل...");
+    
+    var formContainer = document.getElementById('company-form-container');
+    var companiesView = document.getElementById('companies-selection-view');
+    var historyCard = document.getElementById('history-card');
+    
+    if (!formContainer || !companiesView) {
+        alert("خطأ: أحد الصناديق الأساسية غير موجود في الشاشة!");
+        return;
     }
+
+    // إخفاء الفورم بالقوة
+    formContainer.style.display = 'none';
+    
+    // إظهار قائمة الشركات بالقوة
+    companiesView.style.display = 'block';
+    
+    // إظهار سجل الطلبات إذا كان موجوداً
+    if (historyCard) {
+        historyCard.style.display = 'block';
+    }
+    
+    alert("2. تم إخفاء الفورم وإظهار الشركات بنجاح!");
 }
 
 // ==========================================
