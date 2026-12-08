@@ -1481,78 +1481,73 @@ async function renderRecharge() {
 // 2. دالة فتح فورم الشركة عند الضغط على الأيقونة
 // ==========================================
 function openCompanyForm(companyName) {
-    try {
-        var companiesView = document.getElementById('companies-selection-view');
-        var historyCard = document.getElementById('history-card');
-        var container = document.getElementById('company-form-container');
-        
-        if (!container) { alert("خطأ: صندوق الفورم غير موجود!"); return; }
+    // 1. إخفاء القائمة الرئيسية
+    var companiesView = document.getElementById('companies-selection-view');
+    if (companiesView) companiesView.style.display = 'none';
+    
+    // 2. إخفاء سجل الطلبات
+    var historyCard = document.getElementById('history-card');
+    if (historyCard) historyCard.style.display = 'none';
 
-        // إخفاء القائمة
-        if (companiesView) companiesView.style.display = 'none';
-        if (historyCard) historyCard.style.display = 'none';
-        
-        // إظهار الفورم
-        container.style.display = 'block';
+    // 3. إظهار صندوق الفورم
+    var container = document.getElementById('company-form-container');
+    if (container) {
+        container.style.display = 'block'; // إظهار
+    }
 
-        var f = '<div class="card">';
-        f += '<button type="button" class="btn btn-outline btn-sm" onclick="backToCompanies()" style="margin-bottom:15px; padding:5px 10px;"><i class="fa-solid fa-arrow-right"></i> عودة للشركات</button>';
-        f += '<h3 style="color:var(--primary); margin-bottom:15px;">تعبئة اشتراك ' + companyName + '</h3>';
-        
-        f += '<label style="font-weight:bold; display:block; margin-bottom:5px;">طريقة التعبئة:</label>';
-        f += '<select id="recharge-method" onchange="toggleRechargeMethodFields()" style="margin-bottom:15px;">';
-        f += '<option value="phone">تعبئة برقم الهاتف</option>';
-        f += '<option value="login">تعبئة ببيانات العقد (Username & Password)</option>';
-        f += '</select>';
+    // 4. بناء الخانات
+    var f = '<div class="card">';
+    f += '<button type="button" class="btn btn-outline btn-sm" onclick="backToCompanies()" style="margin-bottom:15px; padding:5px 10px;"><i class="fa-solid fa-arrow-right"></i> عودة للشركات</button>';
+    f += '<h3 style="color:var(--primary); margin-bottom:15px;">تعبئة اشتراك ' + companyName + '</h3>';
+    
+    f += '<label style="font-weight:bold; display:block; margin-bottom:5px;">طريقة التعبئة:</label>';
+    f += '<select id="recharge-method" onchange="toggleRechargeMethodFields()" style="margin-bottom:15px;">';
+    f += '<option value="phone">تعبئة برقم الهاتف</option>';
+    f += '<option value="login">تعبئة ببيانات العقد (Username & Password)</option>';
+    f += '</select>';
 
-        // حقول طريقة الهاتف
-        f += '<div id="recharge-phone-section">';
-        f += '<input type="text" id="recharge-phone" placeholder="رقم الهاتف المسجل بالعقد" style="margin-bottom:10px;">';
-        f += '<input type="text" id="recharge-subscriber-name" placeholder="اسم المشترك (اختياري)" style="margin-bottom:10px;">';
-        f += '</div>';
+    f += '<div id="recharge-phone-section">';
+    f += '<input type="text" id="recharge-phone" placeholder="رقم الهاتف المسجل بالعقد" style="margin-bottom:10px;">';
+    f += '<input type="text" id="recharge-subscriber-name" placeholder="اسم المشترك (اختياري)" style="margin-bottom:10px;">';
+    f += '</div>';
 
-        // حقول طريقة بيانات العقد
-        f += '<div id="recharge-login-section" class="hidden">';
-        f += '<div style="background:rgba(231,76,60,0.1); border-right:4px solid #e74c3c; padding:10px; border-radius:5px; margin-bottom:10px; font-size:12px; color:#c0392b;">';
-        f += '<i class="fa-solid fa-shield-halved"></i> <b>تنبيه:</b> هذه بيانات حساسة، يرجى التأكد منها قبل الإرسال.';
-        f += '</div>';
-        f += '<input type="text" id="recharge-username" placeholder="اسم المستخدم (Username)" style="margin-bottom:10px;">';
-        f += '<input type="password" id="recharge-password" placeholder="كلمة المرور (Password)" style="margin-bottom:10px;">';
-        f += '</div>';
+    f += '<div id="recharge-login-section" style="display:none;">'; // مخفي في البداية
+    f += '<div style="background:rgba(231,76,60,0.1); border-right:4px solid #e74c3c; padding:10px; border-radius:5px; margin-bottom:10px; font-size:12px; color:#c0392b;">';
+    f += '<i class="fa-solid fa-shield-halved"></i> <b>تنبيه:</b> هذه بيانات حساسة، يرجى التأكد منها قبل الإرسال.';
+    f += '</div>';
+    f += '<input type="text" id="recharge-username" placeholder="اسم المستخدم (Username)" style="margin-bottom:10px;">';
+    f += '<input type="password" id="recharge-password" placeholder="كلمة المرور (Password)" style="margin-bottom:10px;">';
+    f += '</div>';
 
-        // حقول الباقة والمدة
-        f += '<label style="font-weight:bold; display:block; margin-bottom:5px;">الباقة (د.ل):</label>';
-        f += '<input type="number" id="recharge-package" placeholder="مثلاً: 45 أو 80" oninput="calculateRechargeTotal()" style="margin-bottom:5px;">';
-        
-        f += '<div style="display:flex; gap:5px; margin-bottom:15px; flex-wrap:wrap;">';
-        f += '<button type="button" class="btn btn-sm btn-outline" style="padding:5px 10px; font-size:12px;" onclick="setPackage(45)">45 د.ل</button>';
-        f += '<button type="button" class="btn btn-sm btn-outline" style="padding:5px 10px; font-size:12px;" onclick="setPackage(80)">80 د.ل</button>';
-        f += '<button type="button" class="btn btn-sm btn-outline" style="padding:5px 10px; font-size:12px;" onclick="setPackage(150)">150 د.ل</button>';
-        f += '</div>';
+    f += '<label style="font-weight:bold; display:block; margin-bottom:5px;">الباقة (د.ل):</label>';
+    f += '<input type="number" id="recharge-package" placeholder="مثلاً: 45 أو 80" oninput="calculateRechargeTotal()" style="margin-bottom:5px;">';
+    
+    f += '<div style="display:flex; gap:5px; margin-bottom:15px; flex-wrap:wrap;">';
+    f += '<button type="button" class="btn btn-sm btn-outline" style="padding:5px 10px; font-size:12px;" onclick="setPackage(45)">45 د.ل</button>';
+    f += '<button type="button" class="btn btn-sm btn-outline" style="padding:5px 10px; font-size:12px;" onclick="setPackage(80)">80 د.ل</button>';
+    f += '<button type="button" class="btn btn-sm btn-outline" style="padding:5px 10px; font-size:12px;" onclick="setPackage(150)">150 د.ل</button>';
+    f += '</div>';
 
-        f += '<label style="font-weight:bold; display:block; margin-bottom:5px;">مدة الاشتراك (بالشهر):</label>';
-        f += '<input type="number" id="recharge-duration" placeholder="مثلاً: 1 أو 12" oninput="calculateRechargeTotal()" style="margin-bottom:5px;">';
-        
-        f += '<div style="display:flex; gap:5px; margin-bottom:15px; flex-wrap:wrap;">';
-        f += '<button type="button" class="btn btn-sm btn-outline" style="padding:5px 10px; font-size:12px;" onclick="setDuration(1)">شهر</button>';
-        f += '<button type="button" class="btn btn-sm btn-outline" style="padding:5px 10px; font-size:12px;" onclick="setDuration(3)">3 أشهر</button>';
-        f += '<button type="button" class="btn btn-sm btn-outline" style="padding:5px 10px; font-size:12px;" onclick="setDuration(12)">سنة</button>';
-        f += '</div>';
+    f += '<label style="font-weight:bold; display:block; margin-bottom:5px;">مدة الاشتراك (بالشهر):</label>';
+    f += '<input type="number" id="recharge-duration" placeholder="مثلاً: 1 أو 12" oninput="calculateRechargeTotal()" style="margin-bottom:5px;">';
+    
+    f += '<div style="display:flex; gap:5px; margin-bottom:15px; flex-wrap:wrap;">';
+    f += '<button type="button" class="btn btn-sm btn-outline" style="padding:5px 10px; font-size:12px;" onclick="setDuration(1)">شهر</button>';
+    f += '<button type="button" class="btn btn-sm btn-outline" style="padding:5px 10px; font-size:12px;" onclick="setDuration(3)">3 أشهر</button>';
+    f += '<button type="button" class="btn btn-sm btn-outline" style="padding:5px 10px; font-size:12px;" onclick="setDuration(12)">سنة</button>';
+    f += '</div>';
 
-        // الإجمالي
-        f += '<div style="background:var(--bg); padding:15px; border-radius:10px; margin-bottom:15px; text-align:center;">';
-        f += '<span style="font-size:14px; font-weight:bold;">الإجمالي: </span>';
-        f += '<span id="recharge-total-display" style="font-size:24px; font-weight:bold; color:var(--accent);">0.00</span>';
-        f += '<span style="font-size:14px; font-weight:bold;"> د.ل</span>';
-        f += '</div>';
+    f += '<div style="background:var(--bg); padding:15px; border-radius:10px; margin-bottom:15px; text-align:center;">';
+    f += '<span style="font-size:14px; font-weight:bold;">الإجمالي: </span>';
+    f += '<span id="recharge-total-display" style="font-size:24px; font-weight:bold; color:var(--accent);">0.00</span>';
+    f += '<span style="font-size:14px; font-weight:bold;"> د.ل</span>';
+    f += '</div>';
 
-        f += '<button type="button" class="btn btn-primary" onclick="submitRechargeRequest(\'' + companyName + '\')">حجز المبلغ وإرسال الطلب</button>';
-        f += '</div>';
+    f += '<button type="button" class="btn btn-primary" onclick="submitRechargeRequest(\'' + companyName + '\')">حجز المبلغ وإرسال الطلب</button>';
+    f += '</div>';
 
-        container.innerHTML = f;
-        
-    } catch (error) {
-        alert("حدث خطأ أثناء فتح الفورم: " + error.message);
+    if (container) {
+        container.innerHTML = f; // نضع التصميم
     }
 }
 
@@ -1560,29 +1555,14 @@ function openCompanyForm(companyName) {
 // 3. دالة العودة لقائمة الشركات
 // ==========================================
 function backToCompanies() {
-    alert("1. الدالة بدأت العمل...");
-    
-    var formContainer = document.getElementById('company-form-container');
-    var companiesView = document.getElementById('companies-selection-view');
-    var historyCard = document.getElementById('history-card');
-    
-    if (!formContainer || !companiesView) {
-        alert("خطأ: أحد الصناديق الأساسية غير موجود في الشاشة!");
-        return;
-    }
+    var container = document.getElementById('company-form-container');
+    if (container) container.style.display = 'none'; // إخفاء الفورم
 
-    // إخفاء الفورم بالقوة
-    formContainer.style.display = 'none';
-    
-    // إظهار قائمة الشركات بالقوة
-    companiesView.style.display = 'block';
-    
-    // إظهار سجل الطلبات إذا كان موجوداً
-    if (historyCard) {
-        historyCard.style.display = 'block';
-    }
-    
-    alert("2. تم إخفاء الفورم وإظهار الشركات بنجاح!");
+    var companiesView = document.getElementById('companies-selection-view');
+    if (companiesView) companiesView.style.display = 'block'; // إظهار القائمة
+
+    var historyCard = document.getElementById('history-card');
+    if (historyCard) historyCard.style.display = 'block'; // إظهار السجل
 }
 
 // ==========================================
@@ -1590,8 +1570,16 @@ function backToCompanies() {
 // ==========================================
 function toggleRechargeMethodFields() {
     var method = document.getElementById('recharge-method').value;
-    document.getElementById('recharge-phone-section').classList.toggle('hidden', method !== 'phone');
-    document.getElementById('recharge-login-section').classList.toggle('hidden', method !== 'login');
+    var phoneSec = document.getElementById('recharge-phone-section');
+    var loginSec = document.getElementById('recharge-login-section');
+    
+    if (method === 'phone') {
+        if (phoneSec) phoneSec.style.display = 'block';
+        if (loginSec) loginSec.style.display = 'none';
+    } else {
+        if (phoneSec) phoneSec.style.display = 'none';
+        if (loginSec) loginSec.style.display = 'block';
+    }
 }
 
 function setPackage(amount) { 
