@@ -1481,21 +1481,18 @@ async function renderRecharge() {
 // 2. دالة فتح فورم الشركة عند الضغط على الأيقونة
 // ==========================================
 function openCompanyForm(companyName) {
-    // 1. إخفاء القائمة الرئيسية
+    // 1. إخفاء قائمة الشركات وسجل الطلبات
     var companiesView = document.getElementById('companies-selection-view');
     if (companiesView) companiesView.style.display = 'none';
     
-    // 2. إخفاء سجل الطلبات
     var historyCard = document.getElementById('history-card');
     if (historyCard) historyCard.style.display = 'none';
 
-    // 3. إظهار صندوق الفورم
+    // 2. إظهار صندوق الفورم
     var container = document.getElementById('company-form-container');
-    if (container) {
-        container.style.display = 'block'; // إظهار
-    }
+    if (container) container.style.display = 'block';
 
-    // 4. بناء الخانات
+    // 3. بناء الخانات
     var f = '<div class="card">';
     f += '<button type="button" class="btn btn-outline btn-sm" onclick="backToCompanies()" style="margin-bottom:15px; padding:5px 10px;"><i class="fa-solid fa-arrow-right"></i> عودة للشركات</button>';
     f += '<h3 style="color:var(--primary); margin-bottom:15px;">تعبئة اشتراك ' + companyName + '</h3>';
@@ -1511,7 +1508,7 @@ function openCompanyForm(companyName) {
     f += '<input type="text" id="recharge-subscriber-name" placeholder="اسم المشترك (اختياري)" style="margin-bottom:10px;">';
     f += '</div>';
 
-    f += '<div id="recharge-login-section" style="display:none;">'; // مخفي في البداية
+    f += '<div id="recharge-login-section" style="display:none;">';
     f += '<div style="background:rgba(231,76,60,0.1); border-right:4px solid #e74c3c; padding:10px; border-radius:5px; margin-bottom:10px; font-size:12px; color:#c0392b;">';
     f += '<i class="fa-solid fa-shield-halved"></i> <b>تنبيه:</b> هذه بيانات حساسة، يرجى التأكد منها قبل الإرسال.';
     f += '</div>';
@@ -1546,23 +1543,24 @@ function openCompanyForm(companyName) {
     f += '<button type="button" class="btn btn-primary" onclick="submitRechargeRequest(\'' + companyName + '\')">حجز المبلغ وإرسال الطلب</button>';
     f += '</div>';
 
-    if (container) {
-        container.innerHTML = f; // نضع التصميم
-    }
+    if (container) container.innerHTML = f;
 }
 
 // ==========================================
 // 3. دالة العودة لقائمة الشركات
 // ==========================================
 function backToCompanies() {
+    // 1. إخفاء الفورم
     var container = document.getElementById('company-form-container');
-    if (container) container.style.display = 'none'; // إخفاء الفورم
+    if (container) container.style.display = 'none';
 
+    // 2. إظهار قائمة الشركات
     var companiesView = document.getElementById('companies-selection-view');
-    if (companiesView) companiesView.style.display = 'block'; // إظهار القائمة
+    if (companiesView) companiesView.style.display = 'block';
 
+    // 3. إظهار سجل الطلبات
     var historyCard = document.getElementById('history-card');
-    if (historyCard) historyCard.style.display = 'block'; // إظهار السجل
+    if (historyCard) historyCard.style.display = 'block';
 }
 
 // ==========================================
