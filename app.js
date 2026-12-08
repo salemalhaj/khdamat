@@ -1488,15 +1488,14 @@ function openCompanyForm(companyName) {
         
         if (!container) { alert("خطأ: صندوق الفورم غير موجود!"); return; }
 
-        // ✅ إخفاء القائمة بالقوة بدلاً من الكلاس
+        // إخفاء القائمة
         if (companiesView) companiesView.style.display = 'none';
         if (historyCard) historyCard.style.display = 'none';
         
-        // ✅ إظهار الفورم بالقوة
+        // إظهار الفورم
         container.style.display = 'block';
 
         var f = '<div class="card">';
-        // ✅ زر العودة (يستدعي الدالة التي تظهر التنبيهات)
         f += '<button type="button" class="btn btn-outline btn-sm" onclick="backToCompanies()" style="margin-bottom:15px; padding:5px 10px;"><i class="fa-solid fa-arrow-right"></i> عودة للشركات</button>';
         f += '<h3 style="color:var(--primary); margin-bottom:15px;">تعبئة اشتراك ' + companyName + '</h3>';
         
@@ -1506,11 +1505,13 @@ function openCompanyForm(companyName) {
         f += '<option value="login">تعبئة ببيانات العقد (Username & Password)</option>';
         f += '</select>';
 
+        // حقول طريقة الهاتف
         f += '<div id="recharge-phone-section">';
         f += '<input type="text" id="recharge-phone" placeholder="رقم الهاتف المسجل بالعقد" style="margin-bottom:10px;">';
         f += '<input type="text" id="recharge-subscriber-name" placeholder="اسم المشترك (اختياري)" style="margin-bottom:10px;">';
         f += '</div>';
 
+        // حقول طريقة بيانات العقد
         f += '<div id="recharge-login-section" class="hidden">';
         f += '<div style="background:rgba(231,76,60,0.1); border-right:4px solid #e74c3c; padding:10px; border-radius:5px; margin-bottom:10px; font-size:12px; color:#c0392b;">';
         f += '<i class="fa-solid fa-shield-halved"></i> <b>تنبيه:</b> هذه بيانات حساسة، يرجى التأكد منها قبل الإرسال.';
@@ -1519,6 +1520,7 @@ function openCompanyForm(companyName) {
         f += '<input type="password" id="recharge-password" placeholder="كلمة المرور (Password)" style="margin-bottom:10px;">';
         f += '</div>';
 
+        // حقول الباقة والمدة
         f += '<label style="font-weight:bold; display:block; margin-bottom:5px;">الباقة (د.ل):</label>';
         f += '<input type="number" id="recharge-package" placeholder="مثلاً: 45 أو 80" oninput="calculateRechargeTotal()" style="margin-bottom:5px;">';
         
@@ -1537,6 +1539,7 @@ function openCompanyForm(companyName) {
         f += '<button type="button" class="btn btn-sm btn-outline" style="padding:5px 10px; font-size:12px;" onclick="setDuration(12)">سنة</button>';
         f += '</div>';
 
+        // الإجمالي
         f += '<div style="background:var(--bg); padding:15px; border-radius:10px; margin-bottom:15px; text-align:center;">';
         f += '<span style="font-size:14px; font-weight:bold;">الإجمالي: </span>';
         f += '<span id="recharge-total-display" style="font-size:24px; font-weight:bold; color:var(--accent);">0.00</span>';
