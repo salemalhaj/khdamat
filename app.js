@@ -1481,80 +1481,101 @@ async function renderRecharge() {
 // 2. دالة فتح فورم الشركة عند الضغط على الأيقونة
 // ==========================================
 function openCompanyForm(companyName) {
-    var companiesView = document.getElementById('companies-selection-view');
-    var historyCard = document.getElementById('history-card');
-    var container = document.getElementById('company-form-container');
-    
-    if (companiesView) companiesView.classList.add('hidden');
-    if (historyCard) historyCard.classList.add('hidden');
-    if (!container) return; 
-    
-    container.classList.remove('hidden');
+    try {
+        var companiesView = document.getElementById('companies-selection-view');
+        var historyCard = document.getElementById('history-card');
+        var container = document.getElementById('company-form-container');
+        
+        if (!container) { alert("خطأ: صندوق الفورم غير موجود في الصفحة!"); return; }
 
-    var f = '<div class="card">';
-    f += '<button type="button" class="btn btn-outline btn-sm" onclick="backToCompanies()" style="margin-bottom:15px; padding:5px 10px;"><i class="fa-solid fa-arrow-right"></i> عودة للشركات</button>';
-    f += '<h3 style="color:var(--primary); margin-bottom:15px;">تعبئة اشتراك ' + companyName + '</h3>';
-    
-    f += '<label style="font-weight:bold; display:block; margin-bottom:5px;">طريقة التعبئة:</label>';
-    f += '<select id="recharge-method" onchange="toggleRechargeMethodFields()" style="margin-bottom:15px;">';
-    f += '<option value="phone">تعبئة برقم الهاتف</option>';
-    f += '<option value="login">تعبئة ببيانات العقد (Username & Password)</option>';
-    f += '</select>';
+        if (companiesView) companiesView.classList.add('hidden');
+        if (historyCard) historyCard.classList.add('hidden');
+        
+        container.classList.remove('hidden');
 
-    f += '<div id="recharge-phone-section">';
-    f += '<input type="text" id="recharge-phone" placeholder="رقم الهاتف المسجل بالعقد" style="margin-bottom:10px;">';
-    f += '<input type="text" id="recharge-subscriber-name" placeholder="اسم المشترك (اختياري)" style="margin-bottom:10px;">';
-    f += '</div>';
+        // ... (باقي كود بناء الفورم كما هو تماماً، لا تغيره) ...
+        var f = '<div class="card">';
+        f += '<button type="button" class="btn btn-outline btn-sm" onclick="backToCompanies()" style="margin-bottom:15px; padding:5px 10px;"><i class="fa-solid fa-arrow-right"></i> عودة للشركات</button>';
+        f += '<h3 style="color:var(--primary); margin-bottom:15px;">تعبئة اشتراك ' + companyName + '</h3>';
+        
+        f += '<label style="font-weight:bold; display:block; margin-bottom:5px;">طريقة التعبئة:</label>';
+        f += '<select id="recharge-method" onchange="toggleRechargeMethodFields()" style="margin-bottom:15px;">';
+        f += '<option value="phone">تعبئة برقم الهاتف</option>';
+        f += '<option value="login">تعبئة ببيانات العقد (Username & Password)</option>';
+        f += '</select>';
 
-    f += '<div id="recharge-login-section" class="hidden">';
-    f += '<div style="background:rgba(231,76,60,0.1); border-right:4px solid #e74c3c; padding:10px; border-radius:5px; margin-bottom:10px; font-size:12px; color:#c0392b;">';
-    f += '<i class="fa-solid fa-shield-halved"></i> <b>تنبيه:</b> هذه بيانات حساسة، يرجى التأكد منها قبل الإرسال.';
-    f += '</div>';
-    f += '<input type="text" id="recharge-username" placeholder="اسم المستخدم (Username)" style="margin-bottom:10px;">';
-    f += '<input type="password" id="recharge-password" placeholder="كلمة المرور (Password)" style="margin-bottom:10px;">';
-    f += '</div>';
+        f += '<div id="recharge-phone-section">';
+        f += '<input type="text" id="recharge-phone" placeholder="رقم الهاتف المسجل بالعقد" style="margin-bottom:10px;">';
+        f += '<input type="text" id="recharge-subscriber-name" placeholder="اسم المشترك (اختياري)" style="margin-bottom:10px;">';
+        f += '</div>';
 
-    f += '<label style="font-weight:bold; display:block; margin-bottom:5px;">الباقة (د.ل):</label>';
-    f += '<input type="number" id="recharge-package" placeholder="مثلاً: 45 أو 80" oninput="calculateRechargeTotal()" style="margin-bottom:5px;">';
-    
-    f += '<div style="display:flex; gap:5px; margin-bottom:15px; flex-wrap:wrap;">';
-    f += '<button type="button" class="btn btn-sm btn-outline" style="padding:5px 10px; font-size:12px;" onclick="setPackage(45)">45 د.ل</button>';
-    f += '<button type="button" class="btn btn-sm btn-outline" style="padding:5px 10px; font-size:12px;" onclick="setPackage(80)">80 د.ل</button>';
-    f += '<button type="button" class="btn btn-sm btn-outline" style="padding:5px 10px; font-size:12px;" onclick="setPackage(150)">150 د.ل</button>';
-    f += '</div>';
+        f += '<div id="recharge-login-section" class="hidden">';
+        f += '<div style="background:rgba(231,76,60,0.1); border-right:4px solid #e74c3c; padding:10px; border-radius:5px; margin-bottom:10px; font-size:12px; color:#c0392b;">';
+        f += '<i class="fa-solid fa-shield-halved"></i> <b>تنبيه:</b> هذه بيانات حساسة، يرجى التأكد منها قبل الإرسال.';
+        f += '</div>';
+        f += '<input type="text" id="recharge-username" placeholder="اسم المستخدم (Username)" style="margin-bottom:10px;">';
+        f += '<input type="password" id="recharge-password" placeholder="كلمة المرور (Password)" style="margin-bottom:10px;">';
+        f += '</div>';
 
-    f += '<label style="font-weight:bold; display:block; margin-bottom:5px;">مدة الاشتراك (بالشهر):</label>';
-    f += '<input type="number" id="recharge-duration" placeholder="مثلاً: 1 أو 12" oninput="calculateRechargeTotal()" style="margin-bottom:5px;">';
-    
-    f += '<div style="display:flex; gap:5px; margin-bottom:15px; flex-wrap:wrap;">';
-    f += '<button type="button" class="btn btn-sm btn-outline" style="padding:5px 10px; font-size:12px;" onclick="setDuration(1)">شهر</button>';
-    f += '<button type="button" class="btn btn-sm btn-outline" style="padding:5px 10px; font-size:12px;" onclick="setDuration(3)">3 أشهر</button>';
-    f += '<button type="button" class="btn btn-sm btn-outline" style="padding:5px 10px; font-size:12px;" onclick="setDuration(12)">سنة</button>';
-    f += '</div>';
+        f += '<label style="font-weight:bold; display:block; margin-bottom:5px;">الباقة (د.ل):</label>';
+        f += '<input type="number" id="recharge-package" placeholder="مثلاً: 45 أو 80" oninput="calculateRechargeTotal()" style="margin-bottom:5px;">';
+        
+        f += '<div style="display:flex; gap:5px; margin-bottom:15px; flex-wrap:wrap;">';
+        f += '<button type="button" class="btn btn-sm btn-outline" style="padding:5px 10px; font-size:12px;" onclick="setPackage(45)">45 د.ل</button>';
+        f += '<button type="button" class="btn btn-sm btn-outline" style="padding:5px 10px; font-size:12px;" onclick="setPackage(80)">80 د.ل</button>';
+        f += '<button type="button" class="btn btn-sm btn-outline" style="padding:5px 10px; font-size:12px;" onclick="setPackage(150)">150 د.ل</button>';
+        f += '</div>';
 
-    f += '<div style="background:var(--bg); padding:15px; border-radius:10px; margin-bottom:15px; text-align:center;">';
-    f += '<span style="font-size:14px; font-weight:bold;">الإجمالي: </span>';
-    f += '<span id="recharge-total-display" style="font-size:24px; font-weight:bold; color:var(--accent);">0.00</span>';
-    f += '<span style="font-size:14px; font-weight:bold;"> د.ل</span>';
-    f += '</div>';
+        f += '<label style="font-weight:bold; display:block; margin-bottom:5px;">مدة الاشتراك (بالشهر):</label>';
+        f += '<input type="number" id="recharge-duration" placeholder="مثلاً: 1 أو 12" oninput="calculateRechargeTotal()" style="margin-bottom:5px;">';
+        
+        f += '<div style="display:flex; gap:5px; margin-bottom:15px; flex-wrap:wrap;">';
+        f += '<button type="button" class="btn btn-sm btn-outline" style="padding:5px 10px; font-size:12px;" onclick="setDuration(1)">شهر</button>';
+        f += '<button type="button" class="btn btn-sm btn-outline" style="padding:5px 10px; font-size:12px;" onclick="setDuration(3)">3 أشهر</button>';
+        f += '<button type="button" class="btn btn-sm btn-outline" style="padding:5px 10px; font-size:12px;" onclick="setDuration(12)">سنة</button>';
+        f += '</div>';
 
-    f += '<button type="button" class="btn btn-primary" onclick="submitRechargeRequest(\'' + companyName + '\')">حجز المبلغ وإرسال الطلب</button>';
-    f += '</div>';
+        f += '<div style="background:var(--bg); padding:15px; border-radius:10px; margin-bottom:15px; text-align:center;">';
+        f += '<span style="font-size:14px; font-weight:bold;">الإجمالي: </span>';
+        f += '<span id="recharge-total-display" style="font-size:24px; font-weight:bold; color:var(--accent);">0.00</span>';
+        f += '<span style="font-size:14px; font-weight:bold;"> د.ل</span>';
+        f += '</div>';
 
-    container.innerHTML = f;
+        f += '<button type="button" class="btn btn-primary" onclick="submitRechargeRequest(\'' + companyName + '\')">حجز المبلغ وإرسال الطلب</button>';
+        f += '</div>';
+
+        container.innerHTML = f;
+        
+        alert("تم فتح الفورم بنجاح!");
+
+    } catch (error) {
+        alert("حدث خطأ أثناء فتح الفورم: " + error.message);
+    }
 }
 
 // ==========================================
 // 3. دالة العودة لقائمة الشركات
 // ==========================================
 function backToCompanies() {
-    var formContainer = document.getElementById('company-form-container');
-    var companiesView = document.getElementById('companies-selection-view');
-    var historyCard = document.getElementById('history-card');
-    
-    if (formContainer) formContainer.classList.add('hidden');
-    if (companiesView) companiesView.classList.remove('hidden');
-    if (historyCard) historyCard.classList.remove('hidden');
+    try {
+        alert("1. تم الضغط على زر العودة! جاري إخفاء الفورم...");
+        
+        var formContainer = document.getElementById('company-form-container');
+        var companiesView = document.getElementById('companies-selection-view');
+        
+        if (!formContainer) { alert("خطأ: لم يتم العثور على صندوق الفورم (company-form-container)"); return; }
+        if (!companiesView) { alert("خطأ: لم يتم العثور على قائمة الشركات (companies-selection-view)"); return; }
+
+        formContainer.classList.add('hidden');
+        companiesView.classList.remove('hidden');
+        
+        var historyCard = document.getElementById('history-card');
+        if (historyCard) historyCard.classList.remove('hidden');
+        
+        alert("2. تمت العودة بنجاح!");
+    } catch (error) {
+        alert("حدث خطأ غير متوقع: " + error.message);
+    }
 }
 
 // ==========================================
@@ -1906,33 +1927,45 @@ async function addNewCompany() {
 }
 
 async function deleteCompany(id) {
-    var confirm = await Swal.fire({
-        title: 'تأكيد الحذف',
-        text: 'سيتم حذف هذه الشركة من قائمة التعبئة نهائياً.',
-        icon: 'warning',
-        showCancelButton: true,
-        confirmButtonText: 'نعم، احذف',
-        cancelButtonText: 'تراجع'
-    });
-    if (!confirm.isConfirmed) return;
-
     try {
+        alert("1. تم الضغط على زر الحذف! الشركة المطلوبة: " + id);
+
+        var confirm = await Swal.fire({
+            title: 'تأكيد الحذف',
+            text: 'سيتم حذف هذه الشركة نهائياً.',
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonText: 'نعم، احذف',
+            cancelButtonText: 'تراجع'
+        });
+        
+        if (!confirm.isConfirmed) {
+            alert("2. تم إلغاء الحذف من قبل المستخدم.");
+            return;
+        }
+
+        alert("3. جاري إرسال طلب الحذف إلى Supabase...");
         Swal.fire({ title: 'جاري الحذف...', allowOutsideClick: false, didOpen: function() { Swal.showLoading(); } });
 
         var res = await _supabase.from('recharge_companies').delete().eq('id', id);
         
         if (res.error) {
-            Swal.fire('فشل الحذف', 'السبب: ' + res.error.message, 'error');
+            alert("4. فشل الحذف! السبب: " + res.error.message);
+            Swal.fire('فشل الحذف', res.error.message, 'error');
         } else {
-            Swal.fire('تم', 'تم حذف الشركة بنجاح', 'success');
+            alert("5. نجح الحذف من قاعدة البيانات! جاري تحديث الشاشة...");
+            Swal.fire('تم', 'تم الحذف بنجاح', 'success');
             
-            // ✅ تحديث القائمة فقط إذا كان الصندوق موجوداً
-            if (document.getElementById('admin-companies-list')) {
+            var box = document.getElementById('admin-companies-list');
+            if (box) {
                 loadAdminCompanies(); 
+                alert("6. تم تحديث القائمة بنجاح!");
+            } else {
+                alert("تحذير: تم الحذف، ولكن صندوق القائمة (admin-companies-list) غير موجود في الشاشة!");
             }
         }
     } catch (err) {
-        Swal.fire('خطأ غير متوقع', err.message, 'error');
+        alert("خطأ كارثي غير متوقع: " + err.message);
     }
 }
 
