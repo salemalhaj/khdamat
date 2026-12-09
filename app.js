@@ -4328,18 +4328,47 @@ async function renderMarketplace() {
     
     container.innerHTML = '<div class="card"><p style="text-align:center;"><i class="fa-solid fa-spinner fa-spin"></i> جاري تحميل السوق...</p></div>';
 
-    // جلب جميع الإعلانات المفتوحة
+    // 1. جلب الإعلانات المفتوحة (التي لم يتم قبولها)
     var res = await _supabase.from('marketplace_ads').select('*').eq('status', 'open').order('created_at', { ascending: false });
     
+    // 2. جلب الصفقات التي أنا طرف فيها (قبلتها أو إعلاناتي التي تم قبولها)
+    var myTradesRes = await _supabase.from('marketplace_ads').select('*').neq('status', 'open').neq('status', 'cancelled').or('user_id.eq.' + currentUser.id + ',buyer_id.eq.' + currentUser.id);
+
     var c = '<h2 style="color:var(--primary); margin-bottom:15px;"><i class="fa-solid fa-arrows-rotate"></i> سوق الرصيد والخدمات</h2>';
-    
-    // زر إضافة إعلان
     c += '<button class="btn btn-primary" onclick="showAddMarketplaceAd()" style="margin-bottom:15px;"><i class="fa-solid fa-plus"></i> إضافة إعلان جديد</button>';
 
+    // --- قسم إعلاناتي وصفقاتي ---
+    if (myTradesRes.data && myTradesRes.data.length > 0) {
+        c += '<div class="card" style="background:#fff8e1; border:1px solid #ffe082;"><h4 style="margin-bottom:15px; color:#b45309;">💼 صفقاتي وإعلاناتي</h4>';
+        myTradesRes.data.forEach(function(trade) {
+            var isSeller = trade.user_id === currentUser.id;
+            var role = isSeller ? 'بائع' : 'مشتري';
+            var statusText = trade.status === 'pending' ? '⚙️ قيد التنفيذ' : (trade.status === 'completed' ? '✅ مكتمل' : (trade.status === 'disputed' ? '⚠️ نزاع' : '❓ غير معروف'));
+            var statusColor = trade.status === 'pending' ? '#f39c12' : (trade.status === 'completed' ? '#27ae60' : '#e74c3c');
+
+            c += '<div style="border-bottom:1px solid #eee; padding:10px 0; margin-bottom:10px;">';
+            c += '<strong>' + trade.service_name + '</strong> (' + trade.amount + ')<br>';
+            c += '<span style="font-size:12px;">دوري: <b>' + role + '</b> | الحالة: <b style="color:' + statusColor + ';">' + statusText + '</b></span><br>';
+            if (trade.type !== 'swap') c += '<span style="font-size:12px;">السعر: ' + trade.price + ' د.ل</span><br>';
+            
+            // إذا كان المستخدم هو المشتري والصفقة قيد التنفيذ، يظهر زر تأكيد الاستلام
+            if (trade.status === 'pending' && !isSeller) {
+                c += '<button class="btn btn-accent btn-sm" onclick="completeTrade(\'' + trade.id + '\')" style="margin-top:5px; width:100%;">تأكيد استلام الخدمة</button>';
+            }
+            c += '</div>';
+        });
+        c += '</div>';
+    }
+
+    // --- قسم الإعلانات المتاحة ---
     c += '<div class="card"><h4 style="margin-bottom:15px;">الإعلانات المتاحة:</h4><div id="ads-list">';
     
     if (res.data && res.data.length > 0) {
+        var hasVisibleAds = false;
         res.data.forEach(function(ad) {
+            if (ad.user_id === currentUser.id) return; // لا يظهر إعلان المستخدم لنفسه في القائمة العامة
+
+            hasVisibleAds = true;
             var typeText = ad.type === 'sell' ? '🔴 بيع' : (ad.type === 'buy' ? '🟢 شراء' : '🔄 استبدال');
             var commission = (ad.type === 'swap') ? (ad.amount * 0.01) : (ad.price * 0.01);
             var netAmount = ad.price - commission;
@@ -4351,24 +4380,42 @@ async function renderMarketplace() {
             c += '</div>';
             c += '<div style="font-size:13px; margin-bottom:10px;">';
             c += '<div>الكمية: <b>' + ad.amount + '</b></div>';
-            if (ad.type === 'swap') {
-                c += '<div>مطلوب استبداله بـ: <b>' + ad.target_item + '</b></div>';
-            } else {
-                c += '<div>صافي المبلغ للبائع بعد العمولة: <b>' + netAmount.toFixed(2) + ' د.ل</b></div>';
-            }
+            if (ad.type === 'swap') c += '<div>مطلوب استبداله بـ: <b>' + ad.target_item + '</b></div>';
+            else c += '<div>صافي المبلغ للبائع: <b>' + netAmount.toFixed(2) + ' د.ل</b></div>';
             c += '<div>طريقة التسليم: <b>' + ad.delivery_method + '</b></div>';
             c += '</div>';
-            
-            // زر القبول
             c += '<button class="btn btn-accent btn-sm" onclick="acceptMarketplaceAd(\'' + ad.id + '\')" style="width:100%;">قبول الإعلان</button>';
             c += '</div>';
         });
+        if (!hasVisibleAds) c += '<p style="text-align:center; color:#999;">لا توجد إعلانات متاحة من مستخدمين آخرين.</p>';
     } else {
         c += '<p style="text-align:center; color:#999;">لا توجد إعلانات نشطة حالياً.</p>';
     }
-    
     c += '</div></div>';
     container.innerHTML = c;
+}
+
+// دالة تأكيد الاستلام (من قبل المشتري)
+async function completeTrade(id) {
+    var confirm = await Swal.fire({
+        title: 'تأكيد الاستلام',
+        text: 'هل أنت متأكد أنك استلمت الخدمة/الرصيد؟ سيتم تحرير المبلغ للبائع.',
+        icon: 'question',
+        showCancelButton: true,
+        confirmButtonText: 'نعم، استلمت',
+        cancelButtonText: 'لم أستلم بعد'
+    });
+    if (!confirm.isConfirmed) return;
+
+    Swal.fire({ title: 'جاري تحرير المبلغ...', allowOutsideClick: false, didOpen: function() { Swal.showLoading(); } });
+
+    var res = await _supabase.rpc('complete_marketplace_ad', { p_ad_id: id });
+    if (res.error) {
+        Swal.fire('خطأ', res.error.message, 'error');
+    } else {
+        Swal.fire('تم', 'تم تحرير المبلغ للبائع بنجاح.', 'success');
+        renderMarketplace(); // تحديث السوق
+    }
 }
 
 // ==========================================
