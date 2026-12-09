@@ -1481,19 +1481,21 @@ async function renderRecharge() {
 // 2. دالة فتح فورم الشركة عند الضغط على الأيقونة
 // ==========================================
 function openCompanyForm(companyName) {
-    // إخفاء القائمة الرئيسية
+    // 1. إخفاء القائمة الرئيسية
     var companiesView = document.getElementById('companies-selection-view');
-    if (companiesView) companiesView.style.display = 'none';
+    if (companiesView) companiesView.classList.add('hidden');
     
-    // إخفاء سجل الطلبات
     var historyCard = document.getElementById('history-card');
-    if (historyCard) historyCard.style.display = 'none';
+    if (historyCard) historyCard.classList.add('hidden');
 
-    // إظهار صندوق الفورم
+    // 2. إظهار الفورم (إزالة الكلاس المخفي + إجبار الظهور)
     var container = document.getElementById('company-form-container');
-    if (container) container.style.display = 'block';
+    if (container) {
+        container.classList.remove('hidden'); // إزالة الكلاس
+        container.style.display = 'block';     // إجبار الظهور
+    }
 
-    // بناء الخانات
+    // 3. بناء الخانات
     var f = '<div class="card">';
     f += '<button type="button" class="btn btn-outline btn-sm" onclick="backToCompanies()" style="margin-bottom:15px; padding:10px; font-size:14px; width:100%;"><i class="fa-solid fa-arrow-right"></i> عودة للشركات</button>';
     f += '<h3 style="color:var(--primary); margin-bottom:15px;">تعبئة اشتراك ' + companyName + '</h3>';
@@ -1504,12 +1506,12 @@ function openCompanyForm(companyName) {
     f += '<option value="login">تعبئة ببيانات العقد (Username & Password)</option>';
     f += '</select>';
 
-    f += '<div id="recharge-phone-section" style="display:block;">';
+    f += '<div id="recharge-phone-section">';
     f += '<input type="text" id="recharge-phone" placeholder="رقم الهاتف المسجل بالعقد" style="margin-bottom:10px;">';
     f += '<input type="text" id="recharge-subscriber-name" placeholder="اسم المشترك (اختياري)" style="margin-bottom:10px;">';
     f += '</div>';
 
-    f += '<div id="recharge-login-section" style="display:none;">';
+    f += '<div id="recharge-login-section" class="hidden">';
     f += '<div style="background:rgba(231,76,60,0.1); border-right:4px solid #e74c3c; padding:10px; border-radius:5px; margin-bottom:10px; font-size:12px; color:#c0392b;">';
     f += '<i class="fa-solid fa-shield-halved"></i> <b>تنبيه:</b> هذه بيانات حساسة، يرجى التأكد منها قبل الإرسال.';
     f += '</div>';
@@ -1552,13 +1554,22 @@ function openCompanyForm(companyName) {
 // ==========================================
 function backToCompanies() {
     var container = document.getElementById('company-form-container');
-    if (container) container.style.display = 'none';
+    if (container) {
+        container.classList.add('hidden');
+        container.style.display = 'none';
+    }
 
     var companiesView = document.getElementById('companies-selection-view');
-    if (companiesView) companiesView.style.display = 'block';
+    if (companiesView) {
+        companiesView.classList.remove('hidden');
+        companiesView.style.display = 'block';
+    }
 
     var historyCard = document.getElementById('history-card');
-    if (historyCard) historyCard.style.display = 'block';
+    if (historyCard) {
+        historyCard.classList.remove('hidden');
+        historyCard.style.display = 'block';
+    }
 }
 
 // ==========================================
@@ -1570,11 +1581,11 @@ function toggleRechargeMethodFields() {
     var loginSec = document.getElementById('recharge-login-section');
     
     if (method === 'phone') {
-        if (phoneSec) phoneSec.style.display = 'block';
-        if (loginSec) loginSec.style.display = 'none';
+        if (phoneSec) { phoneSec.classList.remove('hidden'); phoneSec.style.display = 'block'; }
+        if (loginSec) { loginSec.classList.add('hidden'); loginSec.style.display = 'none'; }
     } else {
-        if (phoneSec) phoneSec.style.display = 'none';
-        if (loginSec) loginSec.style.display = 'block';
+        if (phoneSec) { phoneSec.classList.add('hidden'); phoneSec.style.display = 'none'; }
+        if (loginSec) { loginSec.classList.remove('hidden'); loginSec.style.display = 'block'; }
     }
 }
 
