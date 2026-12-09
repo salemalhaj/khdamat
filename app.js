@@ -907,6 +907,7 @@ function navTo(page) {
     if (page === 'home') renderHome();
     if (page === 'wallet') renderWallet();
     if (page === 'recharge') renderRecharge();
+    if (page === 'marketplace') renderMarketplace();
     if (page === 'services') renderServices();
     if (page === 'orders') renderOrders();
     if (page === 'messages') renderMessages();
@@ -4317,3 +4318,182 @@ document.addEventListener('DOMContentLoaded', function() {
     var btnNotif = document.getElementById('btn-notifications');
     if (btnNotif) btnNotif.addEventListener('click', showNotifications);
 });
+
+// ==========================================
+// 1. دالة عرض صفحة السوق الرئيسية
+// ==========================================
+async function renderMarketplace() {
+    var container = document.getElementById('page-marketplace');
+    if (!container) return;
+    
+    container.innerHTML = '<div class="card"><p style="text-align:center;"><i class="fa-solid fa-spinner fa-spin"></i> جاري تحميل السوق...</p></div>';
+
+    // جلب جميع الإعلانات المفتوحة
+    var res = await _supabase.from('marketplace_ads').select('*').eq('status', 'open').order('created_at', { ascending: false });
+    
+    var c = '<h2 style="color:var(--primary); margin-bottom:15px;"><i class="fa-solid fa-arrows-rotate"></i> سوق الرصيد والخدمات</h2>';
+    
+    // زر إضافة إعلان
+    c += '<button class="btn btn-primary" onclick="showAddMarketplaceAd()" style="margin-bottom:15px;"><i class="fa-solid fa-plus"></i> إضافة إعلان جديد</button>';
+
+    c += '<div class="card"><h4 style="margin-bottom:15px;">الإعلانات المتاحة:</h4><div id="ads-list">';
+    
+    if (res.data && res.data.length > 0) {
+        res.data.forEach(function(ad) {
+            var typeText = ad.type === 'sell' ? '🔴 بيع' : (ad.type === 'buy' ? '🟢 شراء' : '🔄 استبدال');
+            var commission = (ad.type === 'swap') ? (ad.amount * 0.01) : (ad.price * 0.01);
+            var netAmount = ad.price - commission;
+
+            c += '<div style="border:1px solid #ddd; border-radius:10px; padding:15px; margin-bottom:10px; background:#f9f9f9;">';
+            c += '<div style="display:flex; justify-content:space-between; margin-bottom:10px;">';
+            c += '<strong>' + typeText + ' - ' + ad.service_name + '</strong>';
+            c += '<span style="font-weight:bold; color:var(--accent);">' + (ad.type === 'swap' ? 'تبادل' : ad.price + ' د.ل') + '</span>';
+            c += '</div>';
+            c += '<div style="font-size:13px; margin-bottom:10px;">';
+            c += '<div>الكمية: <b>' + ad.amount + '</b></div>';
+            if (ad.type === 'swap') {
+                c += '<div>مطلوب استبداله بـ: <b>' + ad.target_item + '</b></div>';
+            } else {
+                c += '<div>صافي المبلغ للبائع بعد العمولة: <b>' + netAmount.toFixed(2) + ' د.ل</b></div>';
+            }
+            c += '<div>طريقة التسليم: <b>' + ad.delivery_method + '</b></div>';
+            c += '</div>';
+            
+            // زر القبول
+            c += '<button class="btn btn-accent btn-sm" onclick="acceptMarketplaceAd(\'' + ad.id + '\')" style="width:100%;">قبول الإعلان</button>';
+            c += '</div>';
+        });
+    } else {
+        c += '<p style="text-align:center; color:#999;">لا توجد إعلانات نشطة حالياً.</p>';
+    }
+    
+    c += '</div></div>';
+    container.innerHTML = c;
+}
+
+// ==========================================
+// 2. دالة فتح نافذة إضافة الإعلان (البيع، الشراء، الاستبدال)
+// ==========================================
+function showAddMarketplaceAd() {
+    Swal.fire({
+        title: 'إضافة إعلان جديد',
+        html:
+            '<select id="swal-ad-type" class="swal2-input" onchange="toggleMarketplaceFields()">' +
+                '<option value="sell">أريد البيع</option>' +
+                '<option value="buy">أريد الشراء</option>' +
+                '<option value="swap">أريد الاستبدال</option>' +
+            '</select>' +
+            '<input id="swal-ad-service" class="swal2-input" placeholder="اسم الخدمة (مثلاً: رصيد LNET)">' +
+            '<input id="swal-ad-amount" class="swal2-input" type="number" placeholder="الكمية (مثلاً: 100)" oninput="calculateAdCommission()">' +
+            '<div id="price-container">' +
+                '<input id="swal-ad-price" class="swal2-input" type="number" placeholder="السعر (بالدينار)" oninput="calculateAdCommission()">' +
+            '</div>' +
+            '<div id="target-container" style="display:none;">' +
+                '<input id="swal-ad-target" class="swal2-input" placeholder="ماذا تريد مقابلها؟ (مثلاً: رصيد المدار)">' +
+            '</div>' +
+            '<select id="swal-ad-delivery" class="swal2-input">' +
+                '<option value="داخل المنصة">داخل المنصة</option>' +
+                '<option value="خارج المنصة (مصرفي)">خارج المنصة (مصرفي)</option>' +
+                '<option value="كاش (مقابل وجه لوجه)">كاش (مقابل وجه لوجه)</option>' +
+            '</select>' +
+            '<div id="commission-display" style="background:#e8f5e9; padding:10px; border-radius:8px; margin-top:10px; font-size:13px; color:#2e7d32; text-align:right;">' +
+                'عمولة المنصة (1%): <b>0.00</b> د.ل<br>الصافي لك: <b>0.00</b> د.ل' +
+            '</div>',
+        focusConfirm: false,
+        showCancelButton: true,
+        confirmButtonText: 'نشر الإعلان',
+        cancelButtonText: 'تراجع',
+        preConfirm: () => {
+            var type = document.getElementById('swal-ad-type').value;
+            var service = document.getElementById('swal-ad-service').value.trim();
+            var amount = parseFloat(document.getElementById('swal-ad-amount').value);
+            var price = parseFloat(document.getElementById('swal-ad-price').value) || 0;
+            var target = document.getElementById('swal-ad-target').value.trim();
+            var delivery = document.getElementById('swal-ad-delivery').value;
+
+            if (!service || !amount || (type !== 'swap' && !price)) {
+                Swal.showValidationMessage('يرجى ملء جميع الحقول المطلوبة');
+                return false;
+            }
+            return { type, service, amount, price, target, delivery };
+        }
+    }).then(async (result) => {
+        if (result.isConfirmed) {
+            var data = result.value;
+            Swal.fire({ title: 'جاري النشر...', didOpen: function() { Swal.showLoading(); } });
+
+            var res = await _supabase.rpc('create_marketplace_ad', {
+                p_type: data.type,
+                p_service_name: data.service,
+                p_amount: data.amount,
+                p_price: data.price,
+                p_target_item: data.target,
+                p_delivery_method: data.delivery
+            });
+
+            if (res.error) {
+                Swal.fire('خطأ', res.error.message, 'error');
+            } else {
+                Swal.fire('تم', 'تم نشر الإعلان بنجاح', 'success');
+                renderMarketplace(); // تحديث السوق
+            }
+        }
+    });
+}
+
+// دالة مساعدة لتبديل الحقول وحساب العمولة
+function toggleMarketplaceFields() {
+    var type = document.getElementById('swal-ad-type').value;
+    var priceCont = document.getElementById('price-container');
+    var targetCont = document.getElementById('target-container');
+    
+    if (type === 'swap') {
+        priceCont.style.display = 'none';
+        targetCont.style.display = 'block';
+    } else {
+        priceCont.style.display = 'block';
+        targetCont.style.display = 'none';
+    }
+    calculateAdCommission();
+}
+
+function calculateAdCommission() {
+    var type = document.getElementById('swal-ad-type').value;
+    var amount = parseFloat(document.getElementById('swal-ad-amount').value) || 0;
+    var price = parseFloat(document.getElementById('swal-ad-price').value) || 0;
+    
+    var baseValue = (type === 'swap') ? amount : price;
+    var commission = baseValue * 0.01;
+    var net = (type === 'swap') ? 'لا يوجد' : (price - commission).toFixed(2) + ' د.ل';
+
+    var display = document.getElementById('commission-display');
+    if (display) {
+        display.innerHTML = 'عمولة المنصة (1%): <b>' + commission.toFixed(2) + ' د.ل</b><br>الصافي لك: <b>' + net + '</b>';
+    }
+}
+
+// ==========================================
+// 3. دالة قبول الإعلان (بدء الصفقة)
+// ==========================================
+async function acceptMarketplaceAd(id) {
+    var confirm = await Swal.fire({
+        title: 'تأكيد قبول الإعلان',
+        text: 'سيتم حجز المبلغ المطلوب من محفظتك حتى يتم تأكيد الاستلام. هل أنت متأكد؟',
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonText: 'نعم، اقبل',
+        cancelButtonText: 'تراجع'
+    });
+    if (!confirm.isConfirmed) return;
+
+    Swal.fire({ title: 'جاري حجز المبلغ...', allowOutsideClick: false, didOpen: function() { Swal.showLoading(); } });
+
+    var res = await _supabase.rpc('accept_marketplace_ad', { p_ad_id: id });
+    
+    if (res.error) {
+        Swal.fire('فشل القبول', res.error.message, 'error');
+    } else {
+        Swal.fire('تم', 'تم حجز المبلغ. يرجى التنسيق مع الطرف الآخر للتسليم.', 'success');
+        renderMarketplace();
+    }
+}
