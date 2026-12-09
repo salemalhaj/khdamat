@@ -1483,21 +1483,22 @@ async function renderRecharge() {
 function openCompanyForm(companyName) {
     // 1. إخفاء القائمة الرئيسية
     var companiesView = document.getElementById('companies-selection-view');
-    if (companiesView) companiesView.classList.add('hidden');
+    if (companiesView) companiesView.style.display = 'none';
     
     var historyCard = document.getElementById('history-card');
-    if (historyCard) historyCard.classList.add('hidden');
+    if (historyCard) historyCard.style.display = 'none';
 
-    // 2. إظهار الفورم (إزالة الكلاس المخفي + إجبار الظهور)
+    // 2. إظهار الفورم
     var container = document.getElementById('company-form-container');
     if (container) {
-        container.classList.remove('hidden'); // إزالة الكلاس
-        container.style.display = 'block';     // إجبار الظهور
+        container.style.display = 'block';
+        container.classList.remove('hidden');
     }
 
     // 3. بناء الخانات
     var f = '<div class="card">';
-    f += '<button type="button" class="btn btn-outline btn-sm" onclick="backToCompanies()" style="margin-bottom:15px; padding:10px; font-size:14px; width:100%;"><i class="fa-solid fa-arrow-right"></i> عودة للشركات</button>';
+    // ✅ الزر الجديد: يستدعي renderRecharge() بدلاً من backToCompanies()
+    f += '<button type="button" class="btn btn-outline btn-sm" onclick="renderRecharge()" style="margin-bottom:15px; padding:10px; font-size:14px; width:100%; background:var(--primary); color:white;"><i class="fa-solid fa-arrow-right"></i> عودة للشركات</button>';
     f += '<h3 style="color:var(--primary); margin-bottom:15px;">تعبئة اشتراك ' + companyName + '</h3>';
     
     f += '<label style="font-weight:bold; display:block; margin-bottom:5px;">طريقة التعبئة:</label>';
