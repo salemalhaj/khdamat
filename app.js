@@ -1553,18 +1553,21 @@ function openCompanyForm(companyName) {
 // 3. دالة العودة لقائمة الشركات
 // ==========================================
 function backToCompanies() {
+    // 1. إخفاء الفورم وإضافة الكلاس المخفي
     var container = document.getElementById('company-form-container');
     if (container) {
         container.classList.add('hidden');
         container.style.display = 'none';
     }
 
+    // 2. إظهار القائمة وإزالة الكلاس المخفي
     var companiesView = document.getElementById('companies-selection-view');
     if (companiesView) {
         companiesView.classList.remove('hidden');
         companiesView.style.display = 'block';
     }
 
+    // 3. إظهار السجل وإزالة الكلاس المخفي
     var historyCard = document.getElementById('history-card');
     if (historyCard) {
         historyCard.classList.remove('hidden');
