@@ -1485,6 +1485,7 @@ function openCompanyForm(companyName) {
     var companiesView = document.getElementById('companies-selection-view');
     if (companiesView) companiesView.style.display = 'none';
     
+    // إخفاء سجل الطلبات
     var historyCard = document.getElementById('history-card');
     if (historyCard) historyCard.style.display = 'none';
 
@@ -1503,7 +1504,7 @@ function openCompanyForm(companyName) {
     f += '<option value="login">تعبئة ببيانات العقد (Username & Password)</option>';
     f += '</select>';
 
-    f += '<div id="recharge-phone-section">';
+    f += '<div id="recharge-phone-section" style="display:block;">';
     f += '<input type="text" id="recharge-phone" placeholder="رقم الهاتف المسجل بالعقد" style="margin-bottom:10px;">';
     f += '<input type="text" id="recharge-subscriber-name" placeholder="اسم المشترك (اختياري)" style="margin-bottom:10px;">';
     f += '</div>';
@@ -1550,15 +1551,12 @@ function openCompanyForm(companyName) {
 // 3. دالة العودة لقائمة الشركات
 // ==========================================
 function backToCompanies() {
-    // إخفاء الفورم
     var container = document.getElementById('company-form-container');
     if (container) container.style.display = 'none';
 
-    // إظهار القائمة
     var companiesView = document.getElementById('companies-selection-view');
     if (companiesView) companiesView.style.display = 'block';
 
-    // إظهار السجل
     var historyCard = document.getElementById('history-card');
     if (historyCard) historyCard.style.display = 'block';
 }
