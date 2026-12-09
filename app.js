@@ -1483,22 +1483,22 @@ async function renderRecharge() {
 function openCompanyForm(companyName) {
     // 1. إخفاء القائمة الرئيسية
     var companiesView = document.getElementById('companies-selection-view');
-    if (companiesView) companiesView.style.display = 'none';
+    if (companiesView) companiesView.classList.add('hidden');
     
     var historyCard = document.getElementById('history-card');
-    if (historyCard) historyCard.style.display = 'none';
+    if (historyCard) historyCard.classList.add('hidden');
 
     // 2. إظهار الفورم
     var container = document.getElementById('company-form-container');
     if (container) {
-        container.style.display = 'block';
         container.classList.remove('hidden');
+        container.style.display = 'block';
     }
 
     // 3. بناء الخانات
     var f = '<div class="card">';
-    // ✅ الزر الجديد: يستدعي renderRecharge() بدلاً من backToCompanies()
-    f += '<button type="button" class="btn btn-outline btn-sm" onclick="renderRecharge()" style="margin-bottom:15px; padding:10px; font-size:14px; width:100%; background:var(--primary); color:white;"><i class="fa-solid fa-arrow-right"></i> عودة للشركات</button>';
+    // زر العودة (أخضر كما طلبت سابقاً)
+    f += '<button type="button" class="btn btn-primary btn-sm" onclick="renderRecharge()" style="margin-bottom:15px; padding:10px; font-size:14px; width:100%;"><i class="fa-solid fa-arrow-right"></i> عودة للشركات</button>';
     f += '<h3 style="color:var(--primary); margin-bottom:15px;">تعبئة اشتراك ' + companyName + '</h3>';
     
     f += '<label style="font-weight:bold; display:block; margin-bottom:5px;">طريقة التعبئة:</label>';
@@ -1523,19 +1523,21 @@ function openCompanyForm(companyName) {
     f += '<label style="font-weight:bold; display:block; margin-bottom:5px;">الباقة (د.ل):</label>';
     f += '<input type="number" id="recharge-package" placeholder="مثلاً: 45 أو 80" oninput="calculateRechargeTotal()" style="margin-bottom:5px;">';
     
+    // ✅ أزرار الباقات (باللون البرتقالي btn-accent)
     f += '<div style="display:flex; gap:5px; margin-bottom:15px; flex-wrap:wrap;">';
-    f += '<button type="button" class="btn btn-sm btn-outline" style="padding:5px 10px; font-size:12px;" onclick="setPackage(45)">45 د.ل</button>';
-    f += '<button type="button" class="btn btn-sm btn-outline" style="padding:5px 10px; font-size:12px;" onclick="setPackage(80)">80 د.ل</button>';
-    f += '<button type="button" class="btn btn-sm btn-outline" style="padding:5px 10px; font-size:12px;" onclick="setPackage(150)">150 د.ل</button>';
+    f += '<button type="button" class="btn btn-accent btn-sm" style="padding:5px 10px; font-size:12px;" onclick="setPackage(45)">45 د.ل</button>';
+    f += '<button type="button" class="btn btn-accent btn-sm" style="padding:5px 10px; font-size:12px;" onclick="setPackage(80)">80 د.ل</button>';
+    f += '<button type="button" class="btn btn-accent btn-sm" style="padding:5px 10px; font-size:12px;" onclick="setPackage(150)">150 د.ل</button>';
     f += '</div>';
 
     f += '<label style="font-weight:bold; display:block; margin-bottom:5px;">مدة الاشتراك (بالشهر):</label>';
     f += '<input type="number" id="recharge-duration" placeholder="مثلاً: 1 أو 12" oninput="calculateRechargeTotal()" style="margin-bottom:5px;">';
     
+    // ✅ أزرار المدة (باللون البرتقالي btn-accent)
     f += '<div style="display:flex; gap:5px; margin-bottom:15px; flex-wrap:wrap;">';
-    f += '<button type="button" class="btn btn-sm btn-outline" style="padding:5px 10px; font-size:12px;" onclick="setDuration(1)">شهر</button>';
-    f += '<button type="button" class="btn btn-sm btn-outline" style="padding:5px 10px; font-size:12px;" onclick="setDuration(3)">3 أشهر</button>';
-    f += '<button type="button" class="btn btn-sm btn-outline" style="padding:5px 10px; font-size:12px;" onclick="setDuration(12)">سنة</button>';
+    f += '<button type="button" class="btn btn-accent btn-sm" style="padding:5px 10px; font-size:12px;" onclick="setDuration(1)">شهر</button>';
+    f += '<button type="button" class="btn btn-accent btn-sm" style="padding:5px 10px; font-size:12px;" onclick="setDuration(3)">3 أشهر</button>';
+    f += '<button type="button" class="btn btn-accent btn-sm" style="padding:5px 10px; font-size:12px;" onclick="setDuration(12)">سنة</button>';
     f += '</div>';
 
     f += '<div style="background:var(--bg); padding:15px; border-radius:10px; margin-bottom:15px; text-align:center;">';
@@ -1933,45 +1935,40 @@ async function addNewCompany() {
 }
 
 async function deleteCompany(id) {
+    var confirm = await Swal.fire({
+        title: 'تأكيد الحذف',
+        text: 'سيتم حذف هذه الشركة من قائمة التعبئة نهائياً.',
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonText: 'نعم، احذف',
+        cancelButtonText: 'تراجع'
+    });
+    if (!confirm.isConfirmed) return;
+
+    Swal.fire({ title: 'جاري الحذف...', allowOutsideClick: false, didOpen: function() { Swal.showLoading(); } });
+
     try {
-        alert("1. تم الضغط على زر الحذف! الشركة المطلوبة: " + id);
-
-        var confirm = await Swal.fire({
-            title: 'تأكيد الحذف',
-            text: 'سيتم حذف هذه الشركة نهائياً.',
-            icon: 'warning',
-            showCancelButton: true,
-            confirmButtonText: 'نعم، احذف',
-            cancelButtonText: 'تراجع'
-        });
-        
-        if (!confirm.isConfirmed) {
-            alert("2. تم إلغاء الحذف من قبل المستخدم.");
-            return;
-        }
-
-        alert("3. جاري إرسال طلب الحذف إلى Supabase...");
-        Swal.fire({ title: 'جاري الحذف...', allowOutsideClick: false, didOpen: function() { Swal.showLoading(); } });
-
+        // 1. تنفيذ الحذف في قاعدة البيانات
         var res = await _supabase.from('recharge_companies').delete().eq('id', id);
         
         if (res.error) {
-            alert("4. فشل الحذف! السبب: " + res.error.message);
-            Swal.fire('فشل الحذف', res.error.message, 'error');
+            throw new Error(res.error.message);
+        }
+
+        // 2. إظهار رسالة النجاح
+        Swal.fire('تم', 'تم حذف الشركة بنجاح', 'success');
+
+        // 3. ✅ الحل العبقري: إعادة تحميل لوحة الإدارة بالكامل بدلاً من تحديث صندوق واحد
+        if (typeof loadAdminRechargePanel === 'function') {
+            loadAdminRechargePanel();
         } else {
-            alert("5. نجح الحذف من قاعدة البيانات! جاري تحديث الشاشة...");
-            Swal.fire('تم', 'تم الحذف بنجاح', 'success');
-            
-            var box = document.getElementById('admin-companies-list');
-            if (box) {
-                loadAdminCompanies(); 
-                alert("6. تم تحديث القائمة بنجاح!");
-            } else {
-                alert("تحذير: تم الحذف، ولكن صندوق القائمة (admin-companies-list) غير موجود في الشاشة!");
+            // إذا لم تكن الدالة موجودة (احتياطاً)، نعيد تحميل القائمة
+            if (document.getElementById('admin-companies-list')) {
+                loadAdminCompanies();
             }
         }
     } catch (err) {
-        alert("خطأ كارثي غير متوقع: " + err.message);
+        Swal.fire('فشل الحذف', err.message, 'error');
     }
 }
 
