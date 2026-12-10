@@ -652,16 +652,26 @@ function setupUI() {
     document.getElementById('nav-admin').classList.add('hidden');
     document.getElementById('nav-services').classList.remove('hidden');
     document.getElementById('nav-orders').classList.remove('hidden');
+    
+    // ✅ إظهار زر السائق (مخفي افتراضياً في index.html)
+    var navDriver = document.getElementById('nav-driver');
+    if (navDriver) navDriver.classList.remove('hidden');
+
     if (userProfile.role === 'admin') {
         document.getElementById('nav-admin').classList.remove('hidden');
         document.getElementById('nav-services').classList.add('hidden');
         document.getElementById('nav-orders').classList.add('hidden');
+        if (navDriver) navDriver.classList.add('hidden'); // إخفاء زر السائق عن المدير
     }
+    
     applyTranslations();
     startLiveTimers();
     if (typeof loadNotifications === 'function') loadNotifications();
     if (typeof updateCartBadge === 'function') updateCartBadge();
     if (userProfile.role === 'admin') startAdminRealtimeListeners();
+    
+    // ✅ تشغيل التحديث التلقائي للسوق (فك التجميد وإشعارات النزاع)
+    startMarketplaceRealtime();
 }
 
 // ✅ تسجيل خروج مع تأكيد + إصلاح مشكلة البقاء
@@ -908,6 +918,7 @@ function navTo(page) {
     if (page === 'wallet') renderWallet();
     if (page === 'recharge') renderRecharge();
     if (page === 'marketplace') renderMarketplace();
+    if (page === 'driver') renderDriverPage();
     if (page === 'services') renderServices();
     if (page === 'orders') renderOrders();
     if (page === 'messages') renderMessages();
@@ -1242,6 +1253,11 @@ function switchTab(el, id) {
 }
 
 function redeemCard() {
+    // ✅ التحقق من التجميد
+    if (userProfile && userProfile.can_transfer === false) {
+        return Swal.fire('🚫 حسابك مجمد', 'لا يمكنك إجراء أي عمليات مالية أثناء وجود نزاع مفتوح. يرجى الانتظار حتى تتدخل الإدارة.', 'error');
+    }
+
     var code = document.getElementById('card-code').value.trim();
     if (!code) return Swal.fire(t('alert'), t('card_code'), 'warning');
     Swal.fire({ title: t('verifying'), didOpen: function() { Swal.showLoading(); } });
@@ -1258,6 +1274,11 @@ function redeemCard() {
 }
 
 function submitBankTransfer() {
+    // ✅ التحقق من التجميد
+    if (userProfile && userProfile.can_transfer === false) {
+        return Swal.fire('🚫 حسابك مجمد', 'لا يمكنك إجراء أي عمليات مالية أثناء وجود نزاع مفتوح. يرجى الانتظار حتى تتدخل الإدارة.', 'error');
+    }
+
     var amount = parseFloat(document.getElementById('bank-amt').value);
     var name = document.getElementById('bank-name').value.trim();
     var bank = document.getElementById('bank-name-target').value.trim();
@@ -1292,6 +1313,11 @@ function submitBankTransfer() {
 }
 
 function requestWithdrawal() {
+    // ✅ التحقق من التجميد
+    if (userProfile && userProfile.can_transfer === false) {
+        return Swal.fire('🚫 حسابك مجمد', 'لا يمكنك إجراء أي عمليات مالية أثناء وجود نزاع مفتوح. يرجى الانتظار حتى تتدخل الإدارة.', 'error');
+    }
+
     var amt = parseFloat(document.getElementById('with-amt').value);
     var name = document.getElementById('with-name').value.trim();
     var bank = document.getElementById('with-bank').value.trim();
@@ -1304,7 +1330,6 @@ function requestWithdrawal() {
 
     Swal.fire({ title: t('sending'), didOpen: function() { Swal.showLoading(); } });
     
-    // التعديل المباشر من app.js
     _supabase.from('wallets').select('id, balance').eq('user_id', currentUser.id).maybeSingle().then(function(wr) {
         if (!wr.data) return Swal.fire('خطأ', 'محفظتك غير موجودة', 'error');
         var bal = Number(wr.data.balance);
@@ -1367,10 +1392,18 @@ function searchPhone() {
 }
 
 function executeTransfer() {
+    // ✅ 1. التحقق من التجميد (يتم التجميد عند فتح نزاع)
+    if (userProfile && userProfile.can_transfer === false) {
+        return Swal.fire('🚫 حسابك مجمد', 'لا يمكنك إجراء تحويلات مالية أثناء وجود نزاع مفتوح. يرجى الانتظار حتى تتدخل الإدارة.', 'error');
+    }
+
     var p = document.getElementById('trans-phone').value.trim();
     var a = parseFloat(document.getElementById('trans-amt').value);
+    
     if (!p || !a) return Swal.fire(t('alert'), t('fill_fields'), 'warning');
+    
     Swal.fire({ title: t('transferring'), didOpen: function() { Swal.showLoading(); } });
+    
     _supabase.rpc('transfer_money', { p_receiver_phone: p, p_amount: a }).then(function(res) {
         if (res.error || !res.data || !res.data.success) {
             var msg = res.error ? res.error.message : (res.data && res.data.message ? res.data.message : t('error'));
@@ -1381,7 +1414,6 @@ function executeTransfer() {
         renderWallet();
     }).catch(handleError);
 }
-
 
 // ============================================================
 // app.js — الجزء 8 من 10: الخدمات + المحادثة + الطلبات
@@ -1617,6 +1649,11 @@ function calculateRechargeTotal() {
 // 5. دالة الإرسال
 // ==========================================
 async function submitRechargeRequest(companyName) {
+    // ✅ التحقق من التجميد
+    if (userProfile && userProfile.can_transfer === false) {
+        return Swal.fire('🚫 حسابك مجمد', 'لا يمكنك إجراء أي عمليات مالية أثناء وجود نزاع مفتوح. يرجى الانتظار حتى تتدخل الإدارة.', 'error');
+    }
+
     var method = document.getElementById('recharge-method').value;
     var phone = document.getElementById('recharge-phone').value.trim();
     var subscriberName = document.getElementById('recharge-subscriber-name').value.trim();
@@ -4449,6 +4486,11 @@ async function completeTrade(id) {
 // 2. دالة فتح نافذة إضافة الإعلان (البيع، الشراء، الاستبدال)
 // ==========================================
 function showAddMarketplaceAd() {
+    // ✅ التحقق من التجميد
+    if (userProfile && userProfile.can_transfer === false) {
+        return Swal.fire('🚫 حسابك مجمد', 'لا يمكنك إجراء أي عمليات مالية أثناء وجود نزاع مفتوح. يرجى الانتظار حتى تتدخل الإدارة.', 'error');
+    }
+
     Swal.fire({
         title: 'إضافة إعلان جديد',
         html:
@@ -4550,6 +4592,11 @@ function calculateAdCommission() {
 // 3. دالة قبول الإعلان (بدء الصفقة)
 // ==========================================
 async function acceptMarketplaceAd(id) {
+    // ✅ التحقق من التجميد
+    if (userProfile && userProfile.can_transfer === false) {
+        return Swal.fire('🚫 حسابك مجمد', 'لا يمكنك إجراء أي عمليات مالية أثناء وجود نزاع مفتوح. يرجى الانتظار حتى تتدخل الإدارة.', 'error');
+    }
+
     var confirm = await Swal.fire({
         title: 'تأكيد قبول الإعلان',
         text: 'سيتم حجز المبلغ المطلوب من محفظتك حتى يتم تأكيد الاستلام. هل أنت متأكد؟',
@@ -4593,68 +4640,137 @@ async function openDispute(id) {
 
 // دالة عرض غرفة النزاع
 async function renderDisputeRoom(adId, isAdminView) {
+    // جلب تفاصيل الصفقة
     var adRes = await _supabase.from('marketplace_ads').select('*').eq('id', adId).single();
     var ad = adRes.data;
 
+    // جلب أسماء الأطراف
+    var sellerRes = await _supabase.from('profiles').select('full_name').eq('id', ad.user_id).single();
+    var buyerRes = await _supabase.from('profiles').select('full_name').eq('id', ad.buyer_id).single();
+    
+    var sellerName = sellerRes.data ? sellerRes.data.full_name : 'البائع';
+    var buyerName = buyerRes.data ? buyerRes.data.full_name : 'المشتري';
+
+    // تحديد حالة النزاع
+    var statusText = ad.status === 'disputed' ? '⚠️ نزاع قائم' : (ad.status === 'completed' ? '✅ تم فك النزاع (تحرير للبائع)' : (ad.status === 'cancelled' ? '↩️ تم فك النزاع (إرجاع للمشتري)' : 'مكتمل'));
+    var statusColor = ad.status === 'disputed' ? '#e74c3c' : '#27ae60';
+
     var headerTitle = isAdminView ? 'غرفة النزاع (إدارة)' : 'غرفة النزاع';
-    var c = '<div style="position:fixed; top:0; left:0; right:0; bottom:0; background:#fff; z-index:9999; display:flex; flex-direction:column;">';
+    
+    // حذف أي شاشة دردشة سابقة مفتوحة
+    var existingRoom = document.getElementById('dispute-room-overlay');
+    if (existingRoom) existingRoom.remove();
+
+    var c = '<div id="dispute-room-overlay" style="position:fixed; top:0; left:0; right:0; bottom:0; background:#fff; z-index:9999; display:flex; flex-direction:column;">';
     
     // الهيدر
     c += '<div style="background:var(--primary); color:white; padding:15px; display:flex; align-items:center; gap:10px;">';
-    c += '<button onclick="' + (isAdminView ? 'renderAdminDisputes()' : 'renderMarketplace()') + '" style="background:transparent; border:none; color:white; font-size:20px;"><i class="fa-solid fa-arrow-right"></i></button>';
+    c += '<button onclick="closeDisputeRoom(\'' + isAdminView + '\')" style="background:transparent; border:none; color:white; font-size:20px;"><i class="fa-solid fa-arrow-right"></i></button>';
+    c += '<div style="flex:1;">';
     c += '<h4 style="margin:0;">' + headerTitle + ' - ' + ad.service_name + '</h4>';
+    c += '<span style="font-size:12px; opacity:0.9;">البائع: ' + sellerName + ' | المشتري: ' + buyerName + '</span>';
+    c += '</div>';
     c += '</div>';
 
-    // تفاصيل الصفقة
-    c += '<div style="padding:10px; background:#f9f9f9; border-bottom:1px solid #ddd; font-size:13px; text-align:center;">';
-    c += 'المبلغ المعلق: <b>' + ad.price + ' د.ل</b> | الحالة: <b style="color:#e74c3c;">نزاع</b>';
+    // شريط الحالة والتفاصيل
+    c += '<div style="padding:10px; background:#f9f9f9; border-bottom:1px solid #ddd; text-align:center; font-size:13px;">';
+    c += 'المبلغ المعلق: <b>' + ad.price + ' د.ل</b> | الحالة: <b style="color:' + statusColor + ';">' + statusText + '</b>';
     c += '</div>';
 
-    // الرسائل
+    // منطقة الرسائل
     c += '<div id="dispute-messages" style="flex:1; overflow-y:auto; padding:15px; background:#e5ddd5; display:flex; flex-direction:column;"></div>';
 
-    // أزرار المدير (إذا كان مدير)
-    if (isAdminView) {
+    // منطقة الإدخال (تظهر فقط إذا كان النزاع قائماً)
+    if (ad.status === 'disputed') {
+        c += '<div style="padding:10px; background:#fff; display:flex; gap:5px; border-top:1px solid #ddd;">';
+        c += '<input type="text" id="dispute-input" placeholder="اكتب رسالتك..." style="flex:1; margin:0; border-radius:20px;">';
+        c += '<button class="btn btn-primary" onclick="sendDisputeMessage(\'' + adId + '\')" style="width:50px; margin:0; border-radius:50%;"><i class="fa-solid fa-paper-plane"></i></button>';
+        c += '</div>';
+    }
+
+    // أزرار المدير (تظهر فقط للمدير وإذا كان النزاع قائماً)
+    if (isAdminView && ad.status === 'disputed') {
         c += '<div style="padding:10px; background:#fff; border-top:1px solid #ddd; display:flex; gap:5px;">';
         c += '<button class="btn btn-primary btn-sm" onclick="resolveDispute(\'' + adId + '\', \'release_to_seller\')" style="flex:1;">تحرير للبائع</button>';
         c += '<button class="btn btn-danger btn-sm" onclick="resolveDispute(\'' + adId + '\', \'refund_buyer\')" style="flex:1;">إرجاع للمشتري</button>';
         c += '</div>';
     }
 
-    // مربع الإرسال
-    c += '<div style="padding:10px; background:#fff; display:flex; gap:5px;">';
-    c += '<input type="text" id="dispute-input" placeholder="اكتب رسالتك..." style="flex:1; margin:0;">';
-    c += '<button class="btn btn-primary" onclick="sendDisputeMessage(\'' + adId + '\')" style="width:50px; margin:0;"><i class="fa-solid fa-paper-plane"></i></button>';
-    c += '</div>';
-
     c += '</div>';
     
     document.body.insertAdjacentHTML('beforeend', c);
-    loadDisputeMessages(adId);
+    loadDisputeMessages(adId, ad.user_id, ad.buyer_id);
+}
+
+// دالة إغلاق الغرفة
+function closeDisputeRoom(isAdminView) {
+    var room = document.getElementById('dispute-room-overlay');
+    if (room) room.remove();
+    
+    if (isAdminView === 'true' || isAdminView === true) {
+        if (typeof loadAdminDisputes === 'function') loadAdminDisputes();
+        if (typeof renderAdmin === 'function') renderAdmin(); // لتحديث لوحة الإدارة
+    } else {
+        renderMarketplace();
+    }
 }
 
 // إرسال رسالة في النزاع
 async function sendDisputeMessage(adId) {
-    var msg = document.getElementById('dispute-input').value.trim();
+    var input = document.getElementById('dispute-input');
+    var msg = input.value.trim();
     if (!msg) return;
-    document.getElementById('dispute-input').value = '';
+    
+    input.value = '';
     
     await _supabase.from('dispute_messages').insert([{ ad_id: adId, sender_id: currentUser.id, message: msg }]);
-    loadDisputeMessages(adId);
+    
+    // إعادة تحميل الرسائل (نحتاج لتمرير sellerId و buyerId مرة أخرى أو جلبهم)
+    var adRes = await _supabase.from('marketplace_ads').select('user_id, buyer_id').eq('id', adId).single();
+    if (adRes.data) {
+        loadDisputeMessages(adId, adRes.data.user_id, adRes.data.buyer_id);
+    }
 }
 
 // تحميل رسائل النزاع
-async function loadDisputeMessages(adId) {
+async function loadDisputeMessages(adId, sellerId, buyerId) {
     var box = document.getElementById('dispute-messages');
     if (!box) return;
 
+    // جلب الرسائل
     var res = await _supabase.from('dispute_messages').select('*').eq('ad_id', adId).order('created_at', { ascending: true });
+    
+    // جلب أسماء المرسلين
+    var senderIds = [...new Set(res.data.map(m => m.sender_id))];
+    var profilesRes = await _supabase.from('profiles').select('id, full_name, role').in('id', senderIds);
+    var profiles = {};
+    if (profilesRes.data) profilesRes.data.forEach(p => profiles[p.id] = p);
+
     box.innerHTML = '';
     res.data.forEach(function(m) {
         var isMe = m.sender_id === currentUser.id;
+        var senderProfile = profiles[m.sender_id];
+        
+        var senderName = senderProfile ? senderProfile.full_name : 'مستخدم';
+        var senderRole = '';
+        
+        // تحديد الدور
+        if (senderProfile && senderProfile.role === 'admin') {
+            senderRole = ' (الإدارة)';
+        } else if (m.sender_id === sellerId) {
+            senderRole = ' (البائع)';
+        } else if (m.sender_id === buyerId) {
+            senderRole = ' (المشتري)';
+        }
+
         var align = isMe ? 'flex-start' : 'flex-end';
         var bgColor = isMe ? '#dcf8c6' : '#fff';
-        box.innerHTML += '<div style="align-self:' + align + '; background:' + bgColor + '; padding:8px 12px; border-radius:10px; margin-bottom:8px; max-width:80%; box-shadow:0 1px 2px rgba(0,0,0,0.1); font-size:14px;">' + escHtml(m.message) + '</div>';
+        var nameColor = (senderProfile && senderProfile.role === 'admin') ? '#e74c3c' : '#1e7d22';
+
+        box.innerHTML += '<div style="align-self:' + align + '; max-width:85%; margin-bottom:10px;">';
+        box.innerHTML += '<div style="font-size:11px; color:' + nameColor + '; margin-bottom:3px; font-weight:bold;">' + escHtml(senderName) + senderRole + '</div>';
+        box.innerHTML += '<div style="background:' + bgColor + '; padding:8px 12px; border-radius:10px; box-shadow:0 1px 2px rgba(0,0,0,0.1); font-size:14px;">' + escHtml(m.message) + '</div>';
+        box.innerHTML += '</div>';
     });
     box.scrollTop = box.scrollHeight;
 }
@@ -4691,4 +4807,140 @@ async function loadAdminDisputes() {
         html += '</div>';
     });
     box.innerHTML = html;
+}
+
+// دالة تشغيل الاستماع للتحديثات الفورية (Realtime)
+function startMarketplaceRealtime() {
+    // إزالة أي اشتراك قديم لتجنب التكرار
+    if (window.marketplaceChannel) {
+        _supabase.removeChannel(window.marketplaceChannel);
+    }
+
+    // الاشتراك في تغييرات جدول marketplace_ads
+    window.marketplaceChannel = _supabase.channel('marketplace-updates')
+        .on('postgres_changes', { 
+            event: 'UPDATE', 
+            schema: 'public', 
+            table: 'marketplace_ads' 
+        }, function(payload) {
+            var updatedAd = payload.new;
+            
+            // إذا كان المستخدم الحالي طرفاً في هذه الصفقة
+            if (updatedAd.user_id === currentUser.id || updatedAd.buyer_id === currentUser.id) {
+                
+                // إذا تم حل النزاع (تم فك التجميد)
+                if (updatedAd.status === 'completed' || updatedAd.status === 'cancelled') {
+                    Swal.fire({
+                        title: '✅ تم فك التجميد',
+                        text: 'تم حل النزاع من قبل الإدارة. تم فك التجميد عن حسابك.',
+                        icon: 'success',
+                        confirmButtonText: 'حسناً'
+                    }).then(function() {
+                        // إعادة تحميل البيانات لتحديث حالة الحساب
+                        location.reload(); 
+                    });
+                }
+                
+                // تحديث شاشة السوق إذا كان المستخدم واقفاً عليها
+                if (document.getElementById('page-marketplace').classList.contains('hidden') === false) {
+                    renderMarketplace();
+                }
+            }
+        })
+        .subscribe();
+}
+
+// ==========================================
+// 1. دالة عرض صفحة السائق (حسب حالته)
+// ==========================================
+async function renderDriverPage() {
+    var container = document.getElementById('page-driver');
+    if (!container) return;
+    
+    container.innerHTML = '<div class="card"><p style="text-align:center;"><i class="fa-solid fa-spinner fa-spin"></i> جاري التحميل...</p></div>';
+
+    // جلب بيانات السائق إن وجدت
+    var res = await _supabase.from('drivers').select('*').eq('user_id', currentUser.id).maybeSingle();
+    var driver = res.data;
+
+    var c = '<h2 style="color:var(--primary); margin-bottom:15px;"><i class="fa-solid fa-car"></i> لوحة تحكم السائق</h2>';
+
+    if (!driver) {
+        // إذا لم يكن سائقاً، نعرض له فورم التسجيل
+        c += '<div class="card">';
+        c += '<h4>انضم كسائق</h4>';
+        c += '<p style="font-size:13px; color:#666; margin-bottom:15px;">لبدء العمل، يرجى رفع المستندات المطلوبة.</p>';
+        c += '<label>موديل السيارة:</label><input type="text" id="d-car-model" placeholder="مثلاً: هيونداي أكسنت">';
+        c += '<label>رقم اللوحة:</label><input type="text" id="d-car-plate" placeholder="مثلاً: 12345 أ ب">';
+        c += '<label>سعر الكيلو (د.ل):</label><input type="number" id="d-price-km" value="1.00" step="0.5">';
+        c += '<label>صورة السيارة:</label><input type="file" id="d-car-img" accept="image/*">';
+        c += '<label>صورة رخصة القيادة:</label><input type="file" id="d-license-img" accept="image/*">';
+        c += '<button class="btn btn-primary" onclick="submitDriverApplication()" style="margin-top:15px;">إرسال الطلب للمراجعة</button>';
+        c += '</div>';
+    } else {
+        // إذا كان سائقاً، نعرض له حالته
+        var statusText = driver.status === 'pending' ? '⏳ بانتظار المراجعة' : (driver.status === 'approved' ? '✅ مقبول (نشط)' : '❌ مرفوض');
+        var statusColor = driver.status === 'pending' ? '#f39c12' : (driver.status === 'approved' ? '#27ae60' : '#e74c3c');
+        
+        c += '<div class="card">';
+        c += '<h4>حالة الحساب: <span style="color:' + statusColor + ';">' + statusText + '</span></h4>';
+        c += '<p>موديل السيارة: <b>' + driver.car_model + '</b></p>';
+        c += '<p>سعر الكيلو: <b>' + driver.price_per_km + ' د.ل</b></p>';
+        if (driver.status === 'approved') {
+            c += '<button class="btn btn-accent" onclick="navTo(\'driver-rides\')">استلام الطلبات</button>';
+        }
+        c += '</div>';
+    }
+
+    container.innerHTML = c;
+}
+
+// ==========================================
+// 2. دالة إرسال طلب الانضمام كسائق
+// ==========================================
+async function submitDriverApplication() {
+    var carModel = document.getElementById('d-car-model').value.trim();
+    var carPlate = document.getElementById('d-car-plate').value.trim();
+    var priceKm = parseFloat(document.getElementById('d-price-km').value);
+    var carImgFile = document.getElementById('d-car-img').files[0];
+    var licenseImgFile = document.getElementById('d-license-img').files[0];
+
+    if (!carModel || !carPlate || !priceKm || !carImgFile || !licenseImgFile) {
+        return Swal.fire('تنبيه', 'يرجى ملء جميع الحقول ورفع الصور', 'warning');
+    }
+
+    Swal.fire({ title: 'جاري رفع البيانات...', allowOutsideClick: false, didOpen: function() { Swal.showLoading(); } });
+
+    try {
+        // رفع صورة السيارة
+        var carFileName = 'car_' + currentUser.id + '_' + Date.now() + '.' + carImgFile.name.split('.').pop();
+        var carUpload = await _supabase.storage.from('drivers_docs').upload(carFileName, carImgFile);
+        if (carUpload.error) throw new Error('فشل رفع صورة السيارة: ' + carUpload.error.message);
+        var carUrl = _supabase.storage.from('drivers_docs').getPublicUrl(carFileName).data.publicUrl;
+
+        // رفع صورة الرخصة
+        var licFileName = 'license_' + currentUser.id + '_' + Date.now() + '.' + licenseImgFile.name.split('.').pop();
+        var licUpload = await _supabase.storage.from('drivers_docs').upload(licFileName, licenseImgFile);
+        if (licUpload.error) throw new Error('فشل رفع صورة الرخصة: ' + licUpload.error.message);
+        var licUrl = _supabase.storage.from('drivers_docs').getPublicUrl(licFileName).data.publicUrl;
+
+        // حفظ البيانات في جدول السائقين
+        var dbRes = await _supabase.from('drivers').insert([{
+            user_id: currentUser.id,
+            car_model: carModel,
+            car_plate: carPlate,
+            car_image_url: carUrl,
+            license_image_url: licUrl,
+            price_per_km: priceKm,
+            status: 'pending'
+        }]);
+
+        if (dbRes.error) throw new Error(dbError.message);
+
+        Swal.fire('تم', 'تم إرسال طلبك بنجاح. يرجى الانتظار حتى توافق الإدارة.', 'success');
+        renderDriverPage();
+
+    } catch (err) {
+        Swal.fire('خطأ', err.message, 'error');
+    }
 }
