@@ -4328,47 +4328,65 @@ async function renderMarketplace() {
     
     container.innerHTML = '<div class="card"><p style="text-align:center;"><i class="fa-solid fa-spinner fa-spin"></i> جاري تحميل السوق...</p></div>';
 
-    // 1. جلب الإعلانات المفتوحة (التي لم يتم قبولها)
-    var res = await _supabase.from('marketplace_ads').select('*').eq('status', 'open').order('created_at', { ascending: false });
-    
-    // 2. جلب الصفقات التي أنا طرف فيها (قبلتها أو إعلاناتي التي تم قبولها)
-    var myTradesRes = await _supabase.from('marketplace_ads').select('*').neq('status', 'open').neq('status', 'cancelled').or('user_id.eq.' + currentUser.id + ',buyer_id.eq.' + currentUser.id);
+    // 1. جلب جميع الإعلانات (سواء كانت مفتوحة أو قيد التنفيذ) التي أنا طرف فيها
+    var myAdsRes = await _supabase.from('marketplace_ads')
+        .select('*')
+        .or('user_id.eq.' + currentUser.id + ',buyer_id.eq.' + currentUser.id)
+        .neq('status', 'cancelled')
+        .order('created_at', { ascending: false });
+
+    // 2. جلب الإعلانات المفتوحة للآخرين (لكي يراها الجميع ويقبلها)
+    var allOpenAdsRes = await _supabase.from('marketplace_ads')
+        .select('*')
+        .eq('status', 'open')
+        .neq('user_id', currentUser.id) // لا نجلب إعلاناتي هنا لأنها ستكون في القسم الأول
+        .order('created_at', { ascending: false });
 
     var c = '<h2 style="color:var(--primary); margin-bottom:15px;"><i class="fa-solid fa-arrows-rotate"></i> سوق الرصيد والخدمات</h2>';
     c += '<button class="btn btn-primary" onclick="showAddMarketplaceAd()" style="margin-bottom:15px;"><i class="fa-solid fa-plus"></i> إضافة إعلان جديد</button>';
 
-    // --- قسم إعلاناتي وصفقاتي ---
-    if (myTradesRes.data && myTradesRes.data.length > 0) {
-        c += '<div class="card" style="background:#fff8e1; border:1px solid #ffe082;"><h4 style="margin-bottom:15px; color:#b45309;">💼 صفقاتي وإعلاناتي</h4>';
-        myTradesRes.data.forEach(function(trade) {
-            var isSeller = trade.user_id === currentUser.id;
-            var role = isSeller ? 'بائع' : 'مشتري';
-            var statusText = trade.status === 'pending' ? '⚙️ قيد التنفيذ' : (trade.status === 'completed' ? '✅ مكتمل' : (trade.status === 'disputed' ? '⚠️ نزاع' : '❓ غير معروف'));
-            var statusColor = trade.status === 'pending' ? '#f39c12' : (trade.status === 'completed' ? '#27ae60' : '#e74c3c');
-
-            c += '<div style="border-bottom:1px solid #eee; padding:10px 0; margin-bottom:10px;">';
-            c += '<strong>' + trade.service_name + '</strong> (' + trade.amount + ')<br>';
-            c += '<span style="font-size:12px;">دوري: <b>' + role + '</b> | الحالة: <b style="color:' + statusColor + ';">' + statusText + '</b></span><br>';
-            if (trade.type !== 'swap') c += '<span style="font-size:12px;">السعر: ' + trade.price + ' د.ل</span><br>';
+    // --- القسم الأول: صفقاتي وإعلاناتي ---
+    c += '<div class="card" style="background:#fff8e1; border:1px solid #ffe082; margin-bottom:20px;">';
+    c += '<h4 style="margin-bottom:15px; color:#b45309;">💼 صفقاتي وإعلاناتي</h4>';
+    
+    if (myAdsRes.data && myAdsRes.data.length > 0) {
+        myAdsRes.data.forEach(function(ad) {
+            var isSeller = ad.user_id === currentUser.id;
+            var role = isSeller ? 'بائع (صاحب الإعلان)' : 'مشتري (قابل الإعلان)';
             
-            // إذا كان المستخدم هو المشتري والصفقة قيد التنفيذ، يظهر زر تأكيد الاستلام
-            if (trade.status === 'pending' && !isSeller) {
-                c += '<button class="btn btn-accent btn-sm" onclick="completeTrade(\'' + trade.id + '\')" style="margin-top:5px; width:100%;">تأكيد استلام الخدمة</button>';
+            var statusText = '';
+            var statusColor = '';
+            if (ad.status === 'open') { statusText = '🟢 متوفر (لم يتم قبوله بعد)'; statusColor = '#27ae60'; }
+            else if (ad.status === 'pending') { statusText = '⚙️ قيد التنفيذ (بانتظار التسليم)'; statusColor = '#f39c12'; }
+            else if (ad.status === 'completed') { statusText = '✅ مكتمل'; statusColor = '#3498db'; }
+            else if (ad.status === 'disputed') { statusText = '⚠️ نزاع'; statusColor = '#e74c3c'; }
+            
+            var typeText = ad.type === 'sell' ? '🔴 بيع' : (ad.type === 'buy' ? '🟢 شراء' : '🔄 استبدال');
+
+            c += '<div style="border:1px solid #ddd; border-radius:10px; padding:15px; margin-bottom:10px; background:#fff;">';
+            c += '<div style="display:flex; justify-content:space-between; margin-bottom:5px;">';
+            c += '<strong>' + typeText + ' - ' + ad.service_name + '</strong>';
+            c += '<span style="font-weight:bold; color:var(--accent);">' + (ad.type === 'swap' ? 'تبادل' : ad.price + ' د.ل') + '</span>';
+            c += '</div>';
+            c += '<div style="font-size:12px; color:#666; margin-bottom:8px;">دوري: <b>' + role + '</b></div>';
+            c += '<div style="font-size:12px; font-weight:bold; color:' + statusColor + ';">' + statusText + '</div>';
+            
+            // زر تأكيد الاستلام للمشتري فقط إذا كانت الصفقة قيد التنفيذ
+            if (ad.status === 'pending' && !isSeller) {
+                c += '<button class="btn btn-accent btn-sm" onclick="completeTrade(\'' + ad.id + '\')" style="margin-top:10px; width:100%;">تأكيد استلام الخدمة</button>';
             }
             c += '</div>';
         });
-        c += '</div>';
+    } else {
+        c += '<p style="text-align:center; color:#999;">لا توجد لديك إعلانات أو صفقات حالياً.</p>';
     }
+    c += '</div>';
 
-    // --- قسم الإعلانات المتاحة ---
-    c += '<div class="card"><h4 style="margin-bottom:15px;">الإعلانات المتاحة:</h4><div id="ads-list">';
+    // --- القسم الثاني: الإعلانات المتاحة للآخرين ---
+    c += '<div class="card"><h4 style="margin-bottom:15px;">🌍 الإعلانات المتاحة (من مستخدمين آخرين):</h4><div>';
     
-    if (res.data && res.data.length > 0) {
-        var hasVisibleAds = false;
-        res.data.forEach(function(ad) {
-            if (ad.user_id === currentUser.id) return; // لا يظهر إعلان المستخدم لنفسه في القائمة العامة
-
-            hasVisibleAds = true;
+    if (allOpenAdsRes.data && allOpenAdsRes.data.length > 0) {
+        allOpenAdsRes.data.forEach(function(ad) {
             var typeText = ad.type === 'sell' ? '🔴 بيع' : (ad.type === 'buy' ? '🟢 شراء' : '🔄 استبدال');
             var commission = (ad.type === 'swap') ? (ad.amount * 0.01) : (ad.price * 0.01);
             var netAmount = ad.price - commission;
@@ -4387,11 +4405,11 @@ async function renderMarketplace() {
             c += '<button class="btn btn-accent btn-sm" onclick="acceptMarketplaceAd(\'' + ad.id + '\')" style="width:100%;">قبول الإعلان</button>';
             c += '</div>';
         });
-        if (!hasVisibleAds) c += '<p style="text-align:center; color:#999;">لا توجد إعلانات متاحة من مستخدمين آخرين.</p>';
     } else {
-        c += '<p style="text-align:center; color:#999;">لا توجد إعلانات نشطة حالياً.</p>';
+        c += '<p style="text-align:center; color:#999;">لا توجد إعلانات متاحة من مستخدمين آخرين حالياً.</p>';
     }
     c += '</div></div>';
+    
     container.innerHTML = c;
 }
 
