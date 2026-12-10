@@ -4359,7 +4359,7 @@ async function renderMarketplace() {
             if (ad.status === 'open') { statusText = '🟢 متوفر (لم يتم قبوله بعد)'; statusColor = '#27ae60'; }
             else if (ad.status === 'pending') { statusText = '⚙️ قيد التنفيذ (بانتظار التسليم)'; statusColor = '#f39c12'; }
             else if (ad.status === 'completed') { statusText = '✅ مكتمل'; statusColor = '#3498db'; }
-            else if (ad.status === 'disputed') { statusText = '⚠️ نزاع'; statusColor = '#e74c3c'; }
+            else if (ad.status === 'disputed') { statusText = '⚠️ نزاع (بانتظار الإدارة)'; statusColor = '#e74c3c'; }
             
             var typeText = ad.type === 'sell' ? '🔴 بيع' : (ad.type === 'buy' ? '🟢 شراء' : '🔄 استبدال');
 
@@ -4371,9 +4371,18 @@ async function renderMarketplace() {
             c += '<div style="font-size:12px; color:#666; margin-bottom:8px;">دوري: <b>' + role + '</b></div>';
             c += '<div style="font-size:12px; font-weight:bold; color:' + statusColor + ';">' + statusText + '</div>';
             
-            // زر تأكيد الاستلام للمشتري فقط إذا كانت الصفقة قيد التنفيذ
-            if (ad.status === 'pending' && !isSeller) {
-                c += '<button class="btn btn-accent btn-sm" onclick="completeTrade(\'' + ad.id + '\')" style="margin-top:10px; width:100%;">تأكيد استلام الخدمة</button>';
+            // أزرار التحكم في الصفقة (قيد التنفيذ)
+            if (ad.status === 'pending') {
+                c += '<div style="display:flex; gap:5px; margin-top:10px; flex-wrap:wrap;">';
+                if (!isSeller) {
+                    c += '<button class="btn btn-accent btn-sm" onclick="completeTrade(\'' + ad.id + '\')" style="flex:1;">تأكيد الاستلام</button>';
+                }
+                c += '<button class="btn btn-danger btn-sm" onclick="openDispute(\'' + ad.id + '\')" style="flex:1;">⚠️ فتح نزاع</button>';
+                c += '</div>';
+            }
+            // زر الدخول لغرفة النزاع (إذا كان النزاع مفتوحاً)
+            if (ad.status === 'disputed') {
+                c += '<button class="btn btn-danger btn-sm" onclick="renderDisputeRoom(\'' + ad.id + '\', false)" style="margin-top:10px; width:100%;">الدخول إلى غرفة النزاع</button>';
             }
             c += '</div>';
         });
@@ -4561,4 +4570,125 @@ async function acceptMarketplaceAd(id) {
         Swal.fire('تم', 'تم حجز المبلغ. يرجى التنسيق مع الطرف الآخر للتسليم.', 'success');
         renderMarketplace();
     }
+}
+
+// دالة فتح النزاع
+async function openDispute(id) {
+    var confirm = await Swal.fire({
+        title: 'فتح نزاع',
+        html: 'سيتم خصم <b>1 د.ل</b> من رصيدك، وتجميد حساب الطرفين بالكامل حتى تتدخل الإدارة.<br>هل أنت متأكد؟',
+        icon: 'warning', showCancelButton: true, confirmButtonText: 'نعم، افتح نزاع', cancelButtonText: 'تراجع', confirmButtonColor: '#e74c3c'
+    });
+    if (!confirm.isConfirmed) return;
+
+    Swal.fire({ title: 'جاري فتح النزاع...', allowOutsideClick: false, didOpen: function() { Swal.showLoading(); } });
+    var res = await _supabase.rpc('open_trade_dispute', { p_ad_id: id });
+    
+    if (res.error) Swal.fire('خطأ', res.error.message, 'error');
+    else {
+        Swal.fire('تم', 'تم فتح النزاع، يرجى التوجه للمحادثة لحل المشكلة.', 'success');
+        renderMarketplace();
+    }
+}
+
+// دالة عرض غرفة النزاع
+async function renderDisputeRoom(adId, isAdminView) {
+    var adRes = await _supabase.from('marketplace_ads').select('*').eq('id', adId).single();
+    var ad = adRes.data;
+
+    var headerTitle = isAdminView ? 'غرفة النزاع (إدارة)' : 'غرفة النزاع';
+    var c = '<div style="position:fixed; top:0; left:0; right:0; bottom:0; background:#fff; z-index:9999; display:flex; flex-direction:column;">';
+    
+    // الهيدر
+    c += '<div style="background:var(--primary); color:white; padding:15px; display:flex; align-items:center; gap:10px;">';
+    c += '<button onclick="' + (isAdminView ? 'renderAdminDisputes()' : 'renderMarketplace()') + '" style="background:transparent; border:none; color:white; font-size:20px;"><i class="fa-solid fa-arrow-right"></i></button>';
+    c += '<h4 style="margin:0;">' + headerTitle + ' - ' + ad.service_name + '</h4>';
+    c += '</div>';
+
+    // تفاصيل الصفقة
+    c += '<div style="padding:10px; background:#f9f9f9; border-bottom:1px solid #ddd; font-size:13px; text-align:center;">';
+    c += 'المبلغ المعلق: <b>' + ad.price + ' د.ل</b> | الحالة: <b style="color:#e74c3c;">نزاع</b>';
+    c += '</div>';
+
+    // الرسائل
+    c += '<div id="dispute-messages" style="flex:1; overflow-y:auto; padding:15px; background:#e5ddd5; display:flex; flex-direction:column;"></div>';
+
+    // أزرار المدير (إذا كان مدير)
+    if (isAdminView) {
+        c += '<div style="padding:10px; background:#fff; border-top:1px solid #ddd; display:flex; gap:5px;">';
+        c += '<button class="btn btn-primary btn-sm" onclick="resolveDispute(\'' + adId + '\', \'release_to_seller\')" style="flex:1;">تحرير للبائع</button>';
+        c += '<button class="btn btn-danger btn-sm" onclick="resolveDispute(\'' + adId + '\', \'refund_buyer\')" style="flex:1;">إرجاع للمشتري</button>';
+        c += '</div>';
+    }
+
+    // مربع الإرسال
+    c += '<div style="padding:10px; background:#fff; display:flex; gap:5px;">';
+    c += '<input type="text" id="dispute-input" placeholder="اكتب رسالتك..." style="flex:1; margin:0;">';
+    c += '<button class="btn btn-primary" onclick="sendDisputeMessage(\'' + adId + '\')" style="width:50px; margin:0;"><i class="fa-solid fa-paper-plane"></i></button>';
+    c += '</div>';
+
+    c += '</div>';
+    
+    document.body.insertAdjacentHTML('beforeend', c);
+    loadDisputeMessages(adId);
+}
+
+// إرسال رسالة في النزاع
+async function sendDisputeMessage(adId) {
+    var msg = document.getElementById('dispute-input').value.trim();
+    if (!msg) return;
+    document.getElementById('dispute-input').value = '';
+    
+    await _supabase.from('dispute_messages').insert([{ ad_id: adId, sender_id: currentUser.id, message: msg }]);
+    loadDisputeMessages(adId);
+}
+
+// تحميل رسائل النزاع
+async function loadDisputeMessages(adId) {
+    var box = document.getElementById('dispute-messages');
+    if (!box) return;
+
+    var res = await _supabase.from('dispute_messages').select('*').eq('ad_id', adId).order('created_at', { ascending: true });
+    box.innerHTML = '';
+    res.data.forEach(function(m) {
+        var isMe = m.sender_id === currentUser.id;
+        var align = isMe ? 'flex-start' : 'flex-end';
+        var bgColor = isMe ? '#dcf8c6' : '#fff';
+        box.innerHTML += '<div style="align-self:' + align + '; background:' + bgColor + '; padding:8px 12px; border-radius:10px; margin-bottom:8px; max-width:80%; box-shadow:0 1px 2px rgba(0,0,0,0.1); font-size:14px;">' + escHtml(m.message) + '</div>';
+    });
+    box.scrollTop = box.scrollHeight;
+}
+
+// حل النزاع من قبل المدير
+async function resolveDispute(adId, resolution) {
+    var confirm = await Swal.fire({ title: 'تأكيد القرار', text: 'هل أنت متأكد من هذا القرار؟', icon: 'warning', showCancelButton: true });
+    if (!confirm.isConfirmed) return;
+
+    var res = await _supabase.rpc('resolve_trade_dispute', { p_ad_id: adId, p_resolution: resolution });
+    if (res.error) return Swal.fire('خطأ', res.error.message, 'error');
+
+    Swal.fire('تم', 'تم حل النزاع وإغلاق الغرفة.', 'success');
+    document.querySelector('div[style*="position:fixed"]').remove(); // إغلاق الشاشة
+    renderMarketplace(); // العودة للسوق
+}
+
+// دالة عرض النزاعات في لوحة الإدارة (ستضاف لتبويب النزاعات)
+async function loadAdminDisputes() {
+    var box = document.getElementById('admin-disputes-list');
+    if (!box) return;
+    box.innerHTML = '<p>جاري التحميل...</p>';
+
+    var res = await _supabase.from('marketplace_ads').select('*').eq('status', 'disputed');
+    if (!res.data || res.data.length === 0) {
+        box.innerHTML = '<p style="text-align:center;">لا توجد نزاعات حالياً.</p>'; return;
+    }
+
+    var html = '';
+    res.data.forEach(function(ad) {
+        html += '<div class="card" style="padding:15px; margin-bottom:10px;">';
+        html += '<strong>' + ad.service_name + '</strong> | المبلغ: ' + ad.price + ' د.ل<br>';
+        html += '<button class="btn btn-danger btn-sm" onclick="renderDisputeRoom(\'' + ad.id + '\', true)" style="margin-top:10px; width:100%;">فتح غرفة النزاع</button>';
+        html += '</div>';
+    });
+    box.innerHTML = html;
 }
