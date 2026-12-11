@@ -5014,50 +5014,40 @@ function renderTaxiPage() {
     if (!container) return;
 
     var c = '<h2 style="color:var(--primary); margin-bottom:15px;"><i class="fa-solid fa-taxi"></i> اطلب رحلتك</h2>';
-    
-    // نوع الرحلة (تاكسي / توصيل)
     c += '<div class="card">';
     c += '<label style="font-weight:bold;">نوع الرحلة:</label>';
-    c += '<select id="ride-type" style="margin-bottom:15px;">';
-    c += '<option value="taxi">🚕 تاكسي (أشخاص)</option>';
-    c += '<option value="delivery">📦 توصيل طلبيات</option>';
-    c += '</select>';
+    c += '<select id="ride-type" style="margin-bottom:15px;"><option value="taxi">🚕 تاكسي (أشخاص)</option><option value="delivery">📦 توصيل طلبيات</option></select>';
 
-    // حقول المواقع
+    c += '<p style="font-size:12px; color:#666; margin-bottom:10px;">💡 يمكنك كتابة اسم المكان، أو الضغط على الخريطة لتحديد النقاط مباشرة.</p>';
+
     c += '<label style="font-weight:bold;">نقطة الانطلاق:</label>';
-    c += '<input type="text" id="start-location" placeholder="اكتب اسم الشارع أو اختر من الخريطة">';
+    c += '<input type="text" id="start-location" placeholder="اكتب اسم المكان أو اضغط على الخريطة">';
     c += '<label style="font-weight:bold;">نقطة الوصول:</label>';
-    c += '<input type="text" id="end-location" placeholder="اكتب اسم الشارع أو اختر من الخريطة">';
+    c += '<input type="text" id="end-location" placeholder="اكتب اسم المكان أو اضغط على الخريطة">';
 
-    // زر حساب المسافة والسعر
     c += '<button class="btn btn-accent" onclick="calculateRideDistance()" style="margin-top:10px;">حساب المسافة والسعر</button>';
     
-    // حاوية الخريطة
     c += '<div id="map" style="width:100%; height:300px; border-radius:15px; margin-top:15px; background:#eee;"></div>';
 
-    // تفاصيل السعر (تظهر بعد الحساب)
     c += '<div id="ride-price-details" class="hidden" style="margin-top:15px; background:#f9f9f9; padding:15px; border-radius:10px; text-align:center;">';
     c += 'المسافة: <b id="ride-distance">0</b> كم<br>';
-    c += 'السعر المتوقع: <b id="ride-price" style="color:var(--accent); font-size:20px;">0</b> د.ل';
-    c += '</div>';
-
-    // زر طلب الرحلة
+    c += 'السعر المتوقع: <b id="ride-price" style="color:var(--accent); font-size:20px;">0</b> د.ل</div>';
     c += '<button id="btn-request-ride" class="btn btn-primary hidden" onclick="submitRideRequest()" style="margin-top:15px;">تأكيد وطلب الرحلة</button>';
-    
     c += '</div>';
 
     container.innerHTML = c;
-
-    // تهيئة الخريطة بعد تحميل الصفحة
     setTimeout(initMap, 100);
 }
+
+var map, directionsService, directionsRenderer;
+var startMarker = null, endMarker = null;
+var clickCount = 0; // 0 = لم يحدد، 1 = حدد الانطلاق، 2 = حدد الوصول
 
 function initMap() {
     var mapElement = document.getElementById('map');
     if (!mapElement) return;
 
-    // إحداثيات افتراضية (طرابلس)
-    var defaultLocation = { lat: 32.8872, lng: 13.1913 };
+    var defaultLocation = { lat: 32.8872, lng: 13.1913 }; // طرابلس
 
     map = new google.maps.Map(mapElement, {
         center: defaultLocation,
@@ -5069,34 +5059,60 @@ function initMap() {
     directionsService = new google.maps.DirectionsService();
     directionsRenderer = new google.maps.DirectionsRenderer();
     directionsRenderer.setMap(map);
+
+    // ✅ إضافة حدث الضغط على الخريطة
+    map.addListener('click', function(e) {
+        var lat = e.latLng.lat();
+        var lng = e.latLng.lng();
+        var latLng = { lat: lat, lng: lng };
+
+        // جلب اسم المكان من الإحداثيات (Reverse Geocoding)
+        var geocoder = new google.maps.Geocoder();
+        geocoder.geocode({ location: latLng }, function(results, status) {
+            var placeName = (status === 'OK' && results[0]) ? results[0].formatted_address : (lat.toFixed(5) + ', ' + lng.toFixed(5));
+
+            if (clickCount === 0) {
+                // النقطة الأولى: الانطلاق
+                if (startMarker) startMarker.setMap(null);
+                startMarker = new google.maps.Marker({ position: latLng, map: map, label: 'أ', title: 'الانطلاق' });
+                document.getElementById('start-location').value = placeName;
+                clickCount = 1;
+            } else {
+                // النقطة الثانية: الوصول
+                if (endMarker) endMarker.setMap(null);
+                endMarker = new google.maps.Marker({ position: latLng, map: map, label: 'ب', title: 'الوصول' });
+                document.getElementById('end-location').value = placeName;
+                clickCount = 0; // إعادة التصفير للرحلة القادمة
+                
+                // إذا كان لدينا النقطتين، نحسب المسار تلقائياً
+                calculateRideDistance();
+            }
+        });
+    });
 }
 
 function calculateRideDistance() {
-    var start = document.getElementById('start-location').value.trim();
-    var end = document.getElementById('end-location').value.trim();
+    var startVal = document.getElementById('start-location').value.trim();
+    var endVal = document.getElementById('end-location').value.trim();
     
-    if (!start || !end) {
-        return Swal.fire('تنبيه', 'يرجى إدخال نقطة الانطلاق والوصول', 'warning');
+    if (!startVal || !endVal) {
+        return Swal.fire('تنبيه', 'يرجى تحديد نقطة الانطلاق والوصول (بالكتابة أو بالضغط على الخريطة)', 'warning');
     }
 
     Swal.fire({ title: 'جاري حساب المسافة...', allowOutsideClick: false, didOpen: function() { Swal.showLoading(); } });
 
     var request = {
-        origin: start,
-        destination: end,
+        origin: startVal,
+        destination: endVal,
         travelMode: 'DRIVING'
     };
 
     directionsService.route(request, function(result, status) {
         if (status == 'OK') {
             directionsRenderer.setDirections(result);
-            
-            // حساب المسافة بالكيلومتر
             var distanceInMeters = result.routes[0].legs[0].distance.value;
             var distanceInKm = (distanceInMeters / 1000).toFixed(2);
-
-            // افتراض سعر الكيلو بـ 1 د.ل (مؤقتاً حتى نربطه بالسائق)
-            var pricePerKm = 1.00;
+            var pricePerKm = 1.00; // مؤقتاً
             var totalPrice = (distanceInKm * pricePerKm).toFixed(2);
 
             document.getElementById('ride-distance').innerText = distanceInKm;
@@ -5106,7 +5122,7 @@ function calculateRideDistance() {
 
             Swal.close();
         } else {
-            Swal.fire('خطأ', 'لم نتمكن من العثور على المسار. تأكد من أسماء الأماكن.', 'error');
+            Swal.fire('خطأ', 'لم نتمكن من العثور على المسار. تأكد من صحة الأماكن المكتوبة.', 'error');
         }
     });
 }
