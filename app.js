@@ -918,6 +918,7 @@ function navTo(page) {
     if (page === 'wallet') renderWallet();
     if (page === 'recharge') renderRecharge();
     if (page === 'marketplace') renderMarketplace();
+    if (page === 'taxi') renderTaxiPage();
     if (page === 'driver') renderDriverPage();
     if (page === 'services') renderServices();
     if (page === 'orders') renderOrders();
@@ -3160,7 +3161,7 @@ function renderAdmin() {
                                     
                                     var c = '<h2 style="color:var(--accent); margin-bottom:15px;"><i class="fa-solid fa-shield-halved"></i> ' + t('admin_title') + '</h2>';
                                     
-                                    // المربعات الإحصائية (4 مربعات)
+                                    // المربعات الإحصائية
                                     c += '<div class="grid-2" style="margin-bottom:15px;">';
                                     c += '<div class="stat-box"><h3>' + (ucRes.count || 0) + '</h3><p>' + t('users') + '</p></div>';
                                     c += '<div class="stat-box"><h3>' + total.toFixed(0) + '</h3><p>' + t('total_money') + '</p></div>';
@@ -3172,10 +3173,8 @@ function renderAdmin() {
                                     c += '<div class="tab active" onclick="adminTab(this, \'a-serv\')">' + t('nav_services') + ' (' + (psRes.data ? psRes.data.length : 0) + ')</div>';
                                     c += '<div class="tab" onclick="adminTab(this, \'a-with\')">' + t('withdrawals') + ' (' + (pwRes.data ? pwRes.data.length : 0) + ')</div>';
                                     c += '<div class="tab" onclick="adminTab(this, \'a-trans\')">' + t('transfers') + ' (' + (ptRes.data ? ptRes.data.length : 0) + ')</div>';
-                                    
-                                    // ✅ تعديل زر التبويب ليستدعي دالة التحميل عند الضغط
                                     c += '<div class="tab" onclick="adminTab(this, \'a-recharge-admin\'); setTimeout(loadAdminRechargePanel, 50);">تعبئة الاشتراكات</div>';
-                                    
+                                    c += '<div class="tab" onclick="adminTab(this, \'a-drivers\');">🚗 السائقون</div>'; // ✅ التبويب الجديد
                                     c += '<div class="tab" onclick="adminTab(this, \'a-offers\')">💸 عروض (' + prCount + ')</div>';
                                     c += '<div class="tab" onclick="adminTab(this, \'a-escrow\')">🔒 المبالغ المحجوزة</div>'; 
                                     c += '<div class="tab" onclick="adminTab(this, \'a-devices\')">📱 الأجهزة</div>';
@@ -3205,9 +3204,10 @@ function renderAdmin() {
                                     c += '</div>';
                                     
                                     c += '<div id="a-offers" class="hidden"></div>';
-                                    
-                                    // ✅ حاوية التبويب الجديد
                                     c += '<div id="a-recharge-admin" class="admin-tab-content hidden"></div>';
+                                    
+                                    // ✅ حاوية السائقين الجديدة
+                                    c += '<div id="a-drivers" class="hidden"><div id="admin-drivers-list">جاري التحميل...</div></div>';
                                     
                                     c += '<div id="a-escrow" class="hidden"></div>'; 
                                     c += '<div id="a-devices" class="hidden"></div>';
@@ -3219,8 +3219,6 @@ function renderAdmin() {
                                     c += '<div id="a-store" class="hidden"></div>';
                                     
                                     document.getElementById('page-admin').innerHTML = c;
-                                    
-                                    // ❌ حذفنا السطر القديم loadAdminRechargePanel(); من هنا لأنه كان يسبب الخطأ
                                 });
                             });
                         });
@@ -3236,8 +3234,8 @@ function adminTab(el, id) {
     for (var i = 0; i < tabs.length; i++) tabs[i].classList.remove('active');
     el.classList.add('active');
     
-    // ✅ أضفنا 'a-recharge-admin' إلى قائمة التبويبات ليتم إخفاؤها
-    var contents = ['a-serv', 'a-with', 'a-trans', 'a-offers', 'a-escrow', 'a-devices', 'a-cards', 'a-users', 'a-ads', 'a-settings', 'a-store', 'a-sessions', 'a-recharge-admin'];
+    // ✅ أضفنا 'a-drivers' إلى قائمة التبويبات ليتم إخفاؤها
+    var contents = ['a-serv', 'a-with', 'a-trans', 'a-offers', 'a-escrow', 'a-devices', 'a-cards', 'a-users', 'a-ads', 'a-settings', 'a-store', 'a-sessions', 'a-recharge-admin', 'a-drivers'];
     for (var j = 0; j < contents.length; j++) {
         var e = document.getElementById(contents[j]);
         if (e) e.classList.add('hidden');
@@ -3255,9 +3253,10 @@ function adminTab(el, id) {
     if (id === 'a-settings') loadAdminSettings();
     if (id === 'a-store') loadAdminStore();
     if (id === 'a-sessions') loadSessions();
-    
-    // ✅ إضافة استدعاء دالة التعبئة عند الضغط على تبويبها
     if (id === 'a-recharge-admin') loadAdminRechargePanel();
+    
+    // ✅ استدعاء دالة السائقين عند فتح التبويب
+    if (id === 'a-drivers') loadAdminDrivers();
 }
 
 function loadAdminEscrow() {
@@ -4939,6 +4938,204 @@ async function submitDriverApplication() {
 
         Swal.fire('تم', 'تم إرسال طلبك بنجاح. يرجى الانتظار حتى توافق الإدارة.', 'success');
         renderDriverPage();
+
+    } catch (err) {
+        Swal.fire('خطأ', err.message, 'error');
+    }
+}
+
+// دالة عرض السائقين في لوحة الإدارة
+async function loadAdminDrivers() {
+    var container = document.getElementById('admin-drivers-list');
+    if (!container) return;
+    
+    container.innerHTML = '<p style="text-align:center;"><i class="fa-solid fa-spinner fa-spin"></i> جاري التحميل...</p>';
+
+    // جلب السائقين الذين حالتهم "pending" (بانتظار الموافقة)
+    var res = await _supabase.from('drivers').select('*').eq('status', 'pending').order('created_at', { ascending: false });
+
+    if (res.error) {
+        container.innerHTML = '<p style="color:red;">حدث خطأ: ' + res.error.message + '</p>';
+        return;
+    }
+
+    if (!res.data || res.data.length === 0) {
+        container.innerHTML = '<p style="text-align:center; color:#999;">لا توجد طلبات انضمام جديدة.</p>';
+        return;
+    }
+
+    var html = '';
+    res.data.forEach(function(driver) {
+        html += '<div class="card" style="padding:15px; margin-bottom:10px; border-right:4px solid var(--accent);">';
+        html += '<h4>موديل السيارة: ' + escHtml(driver.car_model) + '</h4>';
+        html += '<p>رقم اللوحة: <b>' + escHtml(driver.car_plate) + '</b></p>';
+        html += '<p>سعر الكيلو: <b>' + driver.price_per_km + ' د.ل</b></p>';
+        
+        // عرض الصور
+        html += '<div style="display:flex; gap:10px; margin-top:10px;">';
+        html += '<div style="flex:1;"><p style="font-size:11px;">صورة السيارة:</p><img src="' + driver.car_image_url + '" style="width:100%; height:100px; object-fit:cover; border-radius:5px;"></div>';
+        html += '<div style="flex:1;"><p style="font-size:11px;">رخصة القيادة:</p><img src="' + driver.license_image_url + '" style="width:100%; height:100px; object-fit:cover; border-radius:5px;"></div>';
+        html += '</div>';
+
+        // أزرار التحكم
+        html += '<div style="display:flex; gap:5px; margin-top:15px;">';
+        html += '<button class="btn btn-primary btn-sm" onclick="approveDriver(\'' + driver.user_id + '\')" style="flex:1;">موافقة</button>';
+        html += '<button class="btn btn-danger btn-sm" onclick="rejectDriver(\'' + driver.user_id + '\')" style="flex:1;">رفض</button>';
+        html += '</div>';
+        html += '</div>';
+    });
+
+    container.innerHTML = html;
+}
+
+// دالة الموافقة على السائق
+async function approveDriver(userId) {
+    var res = await _supabase.from('drivers').update({ status: 'approved' }).eq('user_id', userId);
+    if (res.error) return Swal.fire('خطأ', res.error.message, 'error');
+    Swal.fire('تم', 'تمت الموافقة على السائق بنجاح.', 'success');
+    loadAdminDrivers();
+}
+
+// دالة رفض السائق
+async function rejectDriver(userId) {
+    var res = await _supabase.from('drivers').update({ status: 'rejected' }).eq('user_id', userId);
+    if (res.error) return Swal.fire('خطأ', res.error.message, 'error');
+    Swal.fire('تم', 'تم رفض طلب السائق.', 'success');
+    loadAdminDrivers();
+}
+
+// ==========================================
+// واجهة الراكب - طلب تاكسي/توصيل
+// ==========================================
+var map, directionsService, directionsRenderer;
+
+function renderTaxiPage() {
+    var container = document.getElementById('page-taxi');
+    if (!container) return;
+
+    var c = '<h2 style="color:var(--primary); margin-bottom:15px;"><i class="fa-solid fa-taxi"></i> اطلب رحلتك</h2>';
+    
+    // نوع الرحلة (تاكسي / توصيل)
+    c += '<div class="card">';
+    c += '<label style="font-weight:bold;">نوع الرحلة:</label>';
+    c += '<select id="ride-type" style="margin-bottom:15px;">';
+    c += '<option value="taxi">🚕 تاكسي (أشخاص)</option>';
+    c += '<option value="delivery">📦 توصيل طلبيات</option>';
+    c += '</select>';
+
+    // حقول المواقع
+    c += '<label style="font-weight:bold;">نقطة الانطلاق:</label>';
+    c += '<input type="text" id="start-location" placeholder="اكتب اسم الشارع أو اختر من الخريطة">';
+    c += '<label style="font-weight:bold;">نقطة الوصول:</label>';
+    c += '<input type="text" id="end-location" placeholder="اكتب اسم الشارع أو اختر من الخريطة">';
+
+    // زر حساب المسافة والسعر
+    c += '<button class="btn btn-accent" onclick="calculateRideDistance()" style="margin-top:10px;">حساب المسافة والسعر</button>';
+    
+    // حاوية الخريطة
+    c += '<div id="map" style="width:100%; height:300px; border-radius:15px; margin-top:15px; background:#eee;"></div>';
+
+    // تفاصيل السعر (تظهر بعد الحساب)
+    c += '<div id="ride-price-details" class="hidden" style="margin-top:15px; background:#f9f9f9; padding:15px; border-radius:10px; text-align:center;">';
+    c += 'المسافة: <b id="ride-distance">0</b> كم<br>';
+    c += 'السعر المتوقع: <b id="ride-price" style="color:var(--accent); font-size:20px;">0</b> د.ل';
+    c += '</div>';
+
+    // زر طلب الرحلة
+    c += '<button id="btn-request-ride" class="btn btn-primary hidden" onclick="submitRideRequest()" style="margin-top:15px;">تأكيد وطلب الرحلة</button>';
+    
+    c += '</div>';
+
+    container.innerHTML = c;
+
+    // تهيئة الخريطة بعد تحميل الصفحة
+    setTimeout(initMap, 100);
+}
+
+function initMap() {
+    var mapElement = document.getElementById('map');
+    if (!mapElement) return;
+
+    // إحداثيات افتراضية (طرابلس)
+    var defaultLocation = { lat: 32.8872, lng: 13.1913 };
+
+    map = new google.maps.Map(mapElement, {
+        center: defaultLocation,
+        zoom: 12,
+        mapTypeControl: false,
+        streetViewControl: false
+    });
+
+    directionsService = new google.maps.DirectionsService();
+    directionsRenderer = new google.maps.DirectionsRenderer();
+    directionsRenderer.setMap(map);
+}
+
+function calculateRideDistance() {
+    var start = document.getElementById('start-location').value.trim();
+    var end = document.getElementById('end-location').value.trim();
+    
+    if (!start || !end) {
+        return Swal.fire('تنبيه', 'يرجى إدخال نقطة الانطلاق والوصول', 'warning');
+    }
+
+    Swal.fire({ title: 'جاري حساب المسافة...', allowOutsideClick: false, didOpen: function() { Swal.showLoading(); } });
+
+    var request = {
+        origin: start,
+        destination: end,
+        travelMode: 'DRIVING'
+    };
+
+    directionsService.route(request, function(result, status) {
+        if (status == 'OK') {
+            directionsRenderer.setDirections(result);
+            
+            // حساب المسافة بالكيلومتر
+            var distanceInMeters = result.routes[0].legs[0].distance.value;
+            var distanceInKm = (distanceInMeters / 1000).toFixed(2);
+
+            // افتراض سعر الكيلو بـ 1 د.ل (مؤقتاً حتى نربطه بالسائق)
+            var pricePerKm = 1.00;
+            var totalPrice = (distanceInKm * pricePerKm).toFixed(2);
+
+            document.getElementById('ride-distance').innerText = distanceInKm;
+            document.getElementById('ride-price').innerText = totalPrice;
+            document.getElementById('ride-price-details').classList.remove('hidden');
+            document.getElementById('btn-request-ride').classList.remove('hidden');
+
+            Swal.close();
+        } else {
+            Swal.fire('خطأ', 'لم نتمكن من العثور على المسار. تأكد من أسماء الأماكن.', 'error');
+        }
+    });
+}
+
+async function submitRideRequest() {
+    var start = document.getElementById('start-location').value.trim();
+    var end = document.getElementById('end-location').value.trim();
+    var rideType = document.getElementById('ride-type').value;
+    var distance = parseFloat(document.getElementById('ride-distance').innerText);
+    var price = parseFloat(document.getElementById('ride-price').innerText);
+
+    Swal.fire({ title: 'جاري إرسال الطلب...', allowOutsideClick: false, didOpen: function() { Swal.showLoading(); } });
+
+    try {
+        var res = await _supabase.from('rides').insert([{
+            client_id: currentUser.id,
+            start_location: start,
+            end_location: end,
+            ride_type: rideType,
+            pricing_type: 'per_km',
+            distance_km: distance,
+            price: price,
+            status: 'pending'
+        }]);
+
+        if (res.error) throw new Error(res.error.message);
+
+        Swal.fire('تم', 'تم إرسال طلبك بنجاح. بانتظار قبول سائق.', 'success');
+        renderTaxiPage();
 
     } catch (err) {
         Swal.fire('خطأ', err.message, 'error');
