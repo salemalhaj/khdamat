@@ -5007,7 +5007,11 @@ async function rejectDriver(userId) {
 // ==========================================
 // واجهة الراكب - طلب تاكسي/توصيل
 // ==========================================
-var map, directionsService, directionsRenderer;
+// ==========================================
+// 1. إعداد الخريطة الجديدة (Leaflet) والمتغيرات
+// ==========================================
+var map, startMarker = null, endMarker = null;
+var routeLayer = null;
 
 function renderTaxiPage() {
     var container = document.getElementById('page-taxi');
@@ -5016,28 +5020,29 @@ function renderTaxiPage() {
     var c = '<h2 style="color:var(--primary); margin-bottom:15px;"><i class="fa-solid fa-taxi"></i> اطلب رحلتك</h2>';
     c += '<div class="card">';
     
-    // 1. اختيار نوع الرحلة
     c += '<label style="font-weight:bold;">نوع الرحلة:</label>';
     c += '<select id="ride-type" style="margin-bottom:15px;"><option value="taxi">🚕 تاكسي (أشخاص)</option><option value="delivery">📦 توصيل طلبيات</option></select>';
 
-    // 2. قسم نقطة الانطلاق
+    // قسم نقطة الانطلاق
     c += '<div id="start-section" style="background:#f0f8ff; padding:10px; border-radius:10px; margin-bottom:15px; border:1px solid #bce;">';
     c += '<label style="font-weight:bold; color:#0056b3;">📍 نقطة الانطلاق:</label>';
-    c += '<input type="text" id="start-location" placeholder="ابحث عن مكان الانطلاق...">';
+    c += '<input type="text" id="start-location" placeholder="ابحث عن مكان الانطلاق..." oninput="searchLocation(this, \'start\')">';
+    c += '<div id="start-suggestions" class="hidden" style="background:white; border:1px solid #ddd; border-radius:5px; margin-top:5px; max-height:150px; overflow-y:auto; position:relative; z-index:1000;"></div>';
     c += '<button id="btn-confirm-start" class="btn btn-primary btn-sm hidden" onclick="confirmStartLocation()" style="width:100%; margin-top:5px;">تأكيد نقطة الانطلاق</button>';
     c += '</div>';
 
-    // 3. الخريطة في المنتصف
+    // الخريطة
     c += '<div id="map" style="width:100%; height:250px; border-radius:15px; margin-bottom:15px; background:#eee; z-index:1;"></div>';
 
-    // 4. قسم نقطة الوصول (مخفي في البداية حتى يتم تأكيد الانطلاق)
+    // قسم نقطة الوصول
     c += '<div id="end-section" class="hidden" style="background:#fff3e0; padding:10px; border-radius:10px; margin-bottom:15px; border:1px solid #ffe0b2;">';
     c += '<label style="font-weight:bold; color:#e65100;">🏁 نقطة الوصول:</label>';
-    c += '<input type="text" id="end-location" placeholder="ابحث عن مكان الوصول...">';
+    c += '<input type="text" id="end-location" placeholder="ابحث عن مكان الوصول..." oninput="searchLocation(this, \'end\')">';
+    c += '<div id="end-suggestions" class="hidden" style="background:white; border:1px solid #ddd; border-radius:5px; margin-top:5px; max-height:150px; overflow-y:auto; position:relative; z-index:1000;"></div>';
     c += '<button id="btn-confirm-end" class="btn btn-accent btn-sm hidden" onclick="confirmEndLocation()" style="width:100%; margin-top:5px;">تأكيد نقطة الوصول</button>';
     c += '</div>';
 
-    // 5. تفاصيل السعر وزر الطلب (مخفية في البداية)
+    // تفاصيل السعر
     c += '<div id="ride-price-details" class="hidden" style="margin-top:15px; background:#e8f5e9; padding:15px; border-radius:10px; text-align:center;">';
     c += 'المسافة: <b id="ride-distance">0</b> كم<br>';
     c += 'السعر المتوقع: <b id="ride-price" style="color:var(--accent); font-size:20px;">0</b> د.ل</div>';
@@ -5050,138 +5055,185 @@ function renderTaxiPage() {
     // إعادة تصفير المتغيرات
     window.startLatLng = null;
     window.endLatLng = null;
+    if (map) { map.remove(); map = null; } // تدمير الخريطة القديمة إن وجدت
     
+    // إغلاق أي اقتراحات مفتوحة
+    document.addEventListener('click', function(e) {
+        if (!e.target.closest('#start-location') && !e.target.closest('#start-suggestions')) {
+            var s1 = document.getElementById('start-suggestions');
+            if(s1) s1.classList.add('hidden');
+        }
+        if (!e.target.closest('#end-location') && !e.target.closest('#end-suggestions')) {
+            var s2 = document.getElementById('end-suggestions');
+            if(s2) s2.classList.add('hidden');
+        }
+    });
+
     setTimeout(initMap, 100);
 }
-
-var map, directionsService, directionsRenderer;
-var startMarker = null, endMarker = null;
-var startAutocomplete, endAutocomplete;
 
 function initMap() {
     var mapElement = document.getElementById('map');
     if (!mapElement) return;
 
-    var defaultLocation = { lat: 32.8872, lng: 13.1913 }; // طرابلس
+    // إحداثيات طرابلس الافتراضية
+    var defaultLocation = [32.8872, 13.1913];
 
-    map = new google.maps.Map(mapElement, {
-        center: defaultLocation,
-        zoom: 12,
-        mapTypeControl: false,
-        streetViewControl: false
-    });
+    // إنشاء الخريطة
+    map = L.map('map').setView(defaultLocation, 12);
 
-    directionsService = new google.maps.DirectionsService();
-    directionsRenderer = new google.maps.DirectionsRenderer();
-    directionsRenderer.setMap(map);
+    // إضافة طبقة OpenStreetMap
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap',
+        maxZoom: 19
+    }).addTo(map);
 
-    // 1. إعداد البحث الذكي لنقطة الانطلاق
-    var startInput = document.getElementById('start-location');
-    startAutocomplete = new google.maps.places.Autocomplete(startInput, { componentRestrictions: { country: "ly" } });
-    startAutocomplete.bindTo('bounds', map);
+    // دالة الضغط على الخريطة لتحديد النقاط
+    map.on('click', function(e) {
+        var lat = e.latlng.lat;
+        var lng = e.latlng.lng;
+        var latLng = [lat, lng];
 
-    startAutocomplete.addListener('place_changed', function() {
-        var place = startAutocomplete.getPlace();
-        if (!place.geometry) return;
-        
-        window.startLatLng = { lat: place.geometry.location.lat(), lng: place.geometry.location.lng() };
-        
-        if (startMarker) startMarker.setMap(null);
-        startMarker = new google.maps.Marker({ position: window.startLatLng, map: map, label: 'أ', icon: 'http://maps.google.com/mapfiles/ms/icons/green-dot.png' });
-        
-        map.setCenter(window.startLatLng);
-        map.setZoom(16);
-        
-        document.getElementById('btn-confirm-start').classList.remove('hidden');
-    });
+        // البحث العكسي عن اسم المكان (Nominatim)
+        fetch('https://nominatim.openstreetmap.org/reverse?format=json&lat=' + lat + '&lon=' + lng + '&accept-language=ar')
+        .then(res => res.json())
+        .then(data => {
+            var placeName = data.display_name || (lat.toFixed(5) + ', ' + lng.toFixed(5));
 
-    // 2. إعداد البحث الذكي لنقطة الوصول
-    var endInput = document.getElementById('end-location');
-    endAutocomplete = new google.maps.places.Autocomplete(endInput, { componentRestrictions: { country: "ly" } });
-    endAutocomplete.bindTo('bounds', map);
-
-    endAutocomplete.addListener('place_changed', function() {
-        var place = endAutocomplete.getPlace();
-        if (!place.geometry) return;
-        
-        window.endLatLng = { lat: place.geometry.location.lat(), lng: place.geometry.location.lng() };
-        
-        if (endMarker) endMarker.setMap(null);
-        endMarker = new google.maps.Marker({ position: window.endLatLng, map: map, label: 'ب', icon: 'http://maps.google.com/mapfiles/ms/icons/red-dot.png' });
-        
-        map.setCenter(window.endLatLng);
-        map.setZoom(16);
-        
-        document.getElementById('btn-confirm-end').classList.remove('hidden');
-    });
-
-    // 3. إعداد الضغط على الخريطة (لتحديد النقاط بدون كتابة)
-    map.addListener('click', function(e) {
-        var latLng = { lat: e.latLng.lat(), lng: e.latLng.lng() };
-        var geocoder = new google.maps.Geocoder();
-
-        geocoder.geocode({ location: latLng }, function(results, status) {
-            var placeName = (status === 'OK' && results[0]) ? results[0].formatted_address : (latLng.lat.toFixed(5) + ', ' + latLng.lng.toFixed(5));
-
-            // إذا لم يتم تأكيد الانطلاق بعد
+            if (!window.startLatLng) {
+                // تحديد الانطلاق
+                window.startLatLng = latLng;
+                if (startMarker) map.removeLayer(startMarker);
+                startMarker = L.marker(latLng).addTo(map).bindPopup('نقطة الانطلاق').openPopup();
+                document.getElementById('start-location').value = placeName;
+                map.setView(latLng, 16);
+                document.getElementById('btn-confirm-start').classList.remove('hidden');
+            } else if (!window.endLatLng) {
+                // تحديد الوصول
+                window.endLatLng = latLng;
+                if (endMarker) map.removeLayer(endMarker);
+                endMarker = L.marker(latLng).addTo(map).bindPopup('نقطة الوصول').openPopup();
+                document.getElementById('end-location').value = placeName;
+                map.setView(latLng, 16);
+                document.getElementById('btn-confirm-end').classList.remove('hidden');
+            }
+        })
+        .catch(() => {
+            // إذا فشل جلب الاسم، نستخدم الإحداثيات
+            var placeName = (lat.toFixed(5) + ', ' + lng.toFixed(5));
             if (!window.startLatLng) {
                 window.startLatLng = latLng;
-                if (startMarker) startMarker.setMap(null);
-                startMarker = new google.maps.Marker({ position: latLng, map: map, label: 'أ', icon: 'http://maps.google.com/mapfiles/ms/icons/green-dot.png' });
+                if (startMarker) map.removeLayer(startMarker);
+                startMarker = L.marker(latLng).addTo(map).bindPopup('نقطة الانطلاق').openPopup();
                 document.getElementById('start-location').value = placeName;
-                map.setCenter(latLng);
-                map.setZoom(16);
+                map.setView(latLng, 16);
                 document.getElementById('btn-confirm-start').classList.remove('hidden');
-            } 
-            // إذا تم تأكيد الانطلاق، نضع نقطة الوصول
-            else if (!window.endLatLng) {
+            } else if (!window.endLatLng) {
                 window.endLatLng = latLng;
-                if (endMarker) endMarker.setMap(null);
-                endMarker = new google.maps.Marker({ position: latLng, map: map, label: 'ب', icon: 'http://maps.google.com/mapfiles/ms/icons/red-dot.png' });
+                if (endMarker) map.removeLayer(endMarker);
+                endMarker = L.marker(latLng).addTo(map).bindPopup('نقطة الوصول').openPopup();
                 document.getElementById('end-location').value = placeName;
-                map.setCenter(latLng);
-                map.setZoom(16);
+                map.setView(latLng, 16);
                 document.getElementById('btn-confirm-end').classList.remove('hidden');
             }
         });
     });
 }
 
-// دالة تأكيد نقطة الانطلاق
+// ==========================================
+// 2. دالة البحث الذكي (Autocomplete) 
+// ==========================================
+function searchLocation(inputElement, type) {
+    var query = inputElement.value.trim();
+    var suggestionsBox = document.getElementById(type + '-suggestions');
+    
+    if (query.length < 3) {
+        suggestionsBox.classList.add('hidden');
+        return;
+    }
+
+    // استخدام Nominatim للبحث
+    fetch('https://nominatim.openstreetmap.org/search?format=json&q=' + encodeURIComponent(query) + '&limit=5&accept-language=ar&countrycodes=ly')
+    .then(res => res.json())
+    .then(data => {
+        if (data.length > 0) {
+            suggestionsBox.innerHTML = '';
+            data.forEach(function(place) {
+                var div = document.createElement('div');
+                div.style.padding = '10px';
+                div.style.borderBottom = '1px solid #eee';
+                div.style.cursor = 'pointer';
+                div.innerText = place.display_name;
+                div.onclick = function() {
+                    inputElement.value = place.display_name;
+                    suggestionsBox.classList.add('hidden');
+                    
+                    var lat = parseFloat(place.lat);
+                    var lng = parseFloat(place.lon);
+                    var latLng = [lat, lng];
+                    
+                    if (type === 'start') {
+                        window.startLatLng = latLng;
+                        if (startMarker) map.removeLayer(startMarker);
+                        startMarker = L.marker(latLng).addTo(map).bindPopup('نقطة الانطلاق').openPopup();
+                        map.setView(latLng, 16);
+                        document.getElementById('btn-confirm-start').classList.remove('hidden');
+                    } else {
+                        window.endLatLng = latLng;
+                        if (endMarker) map.removeLayer(endMarker);
+                        endMarker = L.marker(latLng).addTo(map).bindPopup('نقطة الوصول').openPopup();
+                        map.setView(latLng, 16);
+                        document.getElementById('btn-confirm-end').classList.remove('hidden');
+                    }
+                };
+                suggestionsBox.appendChild(div);
+            });
+            suggestionsBox.classList.remove('hidden');
+        } else {
+            suggestionsBox.classList.add('hidden');
+        }
+    });
+}
+
+// ==========================================
+// 3. دوال التأكيد وحساب المسار
+// ==========================================
 function confirmStartLocation() {
     if (!window.startLatLng) return Swal.fire('تنبيه', 'يرجى اختيار نقطة الانطلاق أولاً', 'warning');
     
-    // إخفاء زر التأكيد وإظهار قسم الوصول
     document.getElementById('btn-confirm-start').classList.add('hidden');
     document.getElementById('end-section').classList.remove('hidden');
     
     Swal.fire({ title: 'تم', text: 'تم تأكيد نقطة الانطلاق. يرجى تحديد نقطة الوصول.', icon: 'success', timer: 1500, showConfirmButton: false });
 }
 
-// دالة تأكيد نقطة الوصول وحساب المسافة
 function confirmEndLocation() {
     if (!window.endLatLng) return Swal.fire('تنبيه', 'يرجى اختيار نقطة الوصول أولاً', 'warning');
     
     document.getElementById('btn-confirm-end').classList.add('hidden');
     
-    // الآن نحسب المسافة
     Swal.fire({ title: 'جاري حساب المسافة...', allowOutsideClick: false, didOpen: function() { Swal.showLoading(); } });
 
-    var request = {
-        origin: window.startLatLng,
-        destination: window.endLatLng,
-        travelMode: 'DRIVING'
-    };
+    // استخدام OSRM لحساب المسار (مجاني ولا يحتاج مفتاح)
+    var url = 'https://router.project-osrm.org/route/v1/driving/' + 
+              window.startLatLng[1] + ',' + window.startLatLng[0] + ';' + 
+              window.endLatLng[1] + ',' + window.endLatLng[0] + '?overview=full&geometries=geojson';
 
-    directionsService.route(request, function(result, status) {
-        if (status == 'OK') {
-            directionsRenderer.setDirections(result);
-            var distanceInMeters = result.routes[0].legs[0].distance.value;
-            var distanceInKm = (distanceInMeters / 1000).toFixed(2);
-            
-            // سعر الكيلو (حالياً 1 د.ل)
-            var pricePerKm = 1.00; 
+    fetch(url)
+    .then(res => res.json())
+    .then(data => {
+        if (data.code === 'Ok' && data.routes.length > 0) {
+            var route = data.routes[0];
+            var distanceInKm = (route.distance / 1000).toFixed(2);
+            var pricePerKm = 1.00;
             var totalPrice = (distanceInKm * pricePerKm).toFixed(2);
+
+            // رسم المسار على الخريطة
+            if (routeLayer) map.removeLayer(routeLayer);
+            
+            var coords = route.geometry.coordinates.map(function(c) { return [c[1], c[0]]; });
+            routeLayer = L.polyline(coords, { color: '#1e7d22', weight: 5 }).addTo(map);
+            map.fitBounds(routeLayer.getBounds());
 
             document.getElementById('ride-distance').innerText = distanceInKm;
             document.getElementById('ride-price').innerText = totalPrice;
@@ -5190,8 +5242,11 @@ function confirmEndLocation() {
 
             Swal.close();
         } else {
-            Swal.fire('خطأ', 'لم نتمكن من العثور على المسار. تأكد من الأماكن.', 'error');
+            Swal.fire('خطأ', 'لم نتمكن من العثور على المسار.', 'error');
         }
+    })
+    .catch(() => {
+        Swal.fire('خطأ', 'تعذر الاتصال بخدمة المسارات.', 'error');
     });
 }
 
