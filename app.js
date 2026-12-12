@@ -5159,68 +5159,74 @@ function initMap() {
 // ==========================================
 // دالة البحث الذكي (Autocomplete) باستخدام Photon
 // ==========================================
+var searchTimeout = null; // متغير لتخزين مؤقت البحث
+
 function searchLocation(inputElement, type) {
     var query = inputElement.value.trim();
     var suggestionsBox = document.getElementById(type + '-suggestions');
     
+    // إلغاء أي بحث سابق لم يكتمل
+    clearTimeout(searchTimeout);
+
     if (query.length < 3) {
         suggestionsBox.classList.add('hidden');
         return;
     }
 
-    // استخدام خدمة Photon للبحث
-    fetch('https://photon.komoot.io/api/?q=' + encodeURIComponent(query) + '&limit=5&lang=ar')
-    .then(res => res.json())
-    .then(data => {
-        if (data.features && data.features.length > 0) {
-            suggestionsBox.innerHTML = '';
-            data.features.forEach(function(feature) {
-                var props = feature.properties;
-                var placeName = props.name || props.street || props.city || 'مكان غير معروف';
-                if (props.city && props.name !== props.city) placeName += '، ' + props.city;
-                if (props.country) placeName += '، ' + props.country;
-
-                var div = document.createElement('div');
-                div.style.padding = '10px';
-                div.style.borderBottom = '1px solid #eee';
-                div.style.cursor = 'pointer';
-                div.innerText = placeName;
-                
-                div.onclick = function() {
-                    inputElement.value = placeName;
-                    suggestionsBox.classList.add('hidden');
+    // الانتظار 500 مللي ثانية بعد آخر حرف يتم كتابته (Debounce)
+    searchTimeout = setTimeout(function() {
+        // استخدام Nominatim للبحث
+        fetch('https://nominatim.openstreetmap.org/search?format=json&q=' + encodeURIComponent(query) + '&limit=5&accept-language=ar&countrycodes=ly', {
+            headers: {
+                'Accept': 'application/json'
+            }
+        })
+        .then(res => res.json())
+        .then(data => {
+            if (data.length > 0) {
+                suggestionsBox.innerHTML = '';
+                data.forEach(function(place) {
+                    var div = document.createElement('div');
+                    div.style.padding = '10px';
+                    div.style.borderBottom = '1px solid #eee';
+                    div.style.cursor = 'pointer';
+                    div.innerText = place.display_name;
                     
-                    var coords = feature.geometry.coordinates; // [lng, lat]
-                    var lat = coords[1];
-                    var lng = coords[0];
-                    var latLng = [lat, lng];
-                    
-                    if (type === 'start') {
-                        window.startLatLng = latLng;
-                        if (startMarker) map.removeLayer(startMarker);
-                        startMarker = L.marker(latLng).addTo(map).bindPopup('نقطة الانطلاق').openPopup();
-                        document.getElementById('clear-start').style.display = 'block';
-                        document.getElementById('btn-confirm-start').classList.remove('hidden');
-                        map.setView(latLng, 16);
-                    } else {
-                        window.endLatLng = latLng;
-                        if (endMarker) map.removeLayer(endMarker);
-                        endMarker = L.marker(latLng).addTo(map).bindPopup('نقطة الوصول').openPopup();
-                        document.getElementById('clear-end').style.display = 'block';
-                        document.getElementById('btn-confirm-end').classList.remove('hidden');
-                        map.setView(latLng, 16);
-                    }
-                };
-                suggestionsBox.appendChild(div);
-            });
-            suggestionsBox.classList.remove('hidden');
-        } else {
+                    div.onclick = function() {
+                        inputElement.value = place.display_name;
+                        suggestionsBox.classList.add('hidden');
+                        
+                        var lat = parseFloat(place.lat);
+                        var lng = parseFloat(place.lon);
+                        var latLng = [lat, lng];
+                        
+                        if (type === 'start') {
+                            window.startLatLng = latLng;
+                            if (startMarker) map.removeLayer(startMarker);
+                            startMarker = L.marker(latLng).addTo(map).bindPopup('نقطة الانطلاق').openPopup();
+                            document.getElementById('clear-start').style.display = 'block';
+                            document.getElementById('btn-confirm-start').classList.remove('hidden');
+                            map.setView(latLng, 16);
+                        } else {
+                            window.endLatLng = latLng;
+                            if (endMarker) map.removeLayer(endMarker);
+                            endMarker = L.marker(latLng).addTo(map).bindPopup('نقطة الوصول').openPopup();
+                            document.getElementById('clear-end').style.display = 'block';
+                            document.getElementById('btn-confirm-end').classList.remove('hidden');
+                            map.setView(latLng, 16);
+                        }
+                    };
+                    suggestionsBox.appendChild(div);
+                });
+                suggestionsBox.classList.remove('hidden');
+            } else {
+                suggestionsBox.classList.add('hidden');
+            }
+        })
+        .catch(() => {
             suggestionsBox.classList.add('hidden');
-        }
-    })
-    .catch(() => {
-        suggestionsBox.classList.add('hidden');
-    });
+        });
+    }, 500); // 500 مللي ثانية
 }
 
 // ==========================================
