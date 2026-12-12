@@ -5026,7 +5026,10 @@ function renderTaxiPage() {
     // قسم نقطة الانطلاق
     c += '<div id="start-section" style="background:#f0f8ff; padding:10px; border-radius:10px; margin-bottom:15px; border:1px solid #bce;">';
     c += '<label style="font-weight:bold; color:#0056b3;">📍 نقطة الانطلاق:</label>';
-    c += '<input type="text" id="start-location" placeholder="ابحث عن مكان الانطلاق..." oninput="searchLocation(this, \'start\')">';
+    c += '<div style="position:relative;">';
+    c += '<input type="text" id="start-location" placeholder="ابحث عن مكان الانطلاق..." oninput="searchLocation(this, \'start\')" style="padding-left:35px;">';
+    c += '<i class="fa-solid fa-trash" onclick="clearLocation(\'start\')" style="position:absolute; left:10px; top:15px; color:#e74c3c; cursor:pointer; display:none;" id="clear-start"></i>';
+    c += '</div>';
     c += '<div id="start-suggestions" class="hidden" style="background:white; border:1px solid #ddd; border-radius:5px; margin-top:5px; max-height:150px; overflow-y:auto; position:relative; z-index:1000;"></div>';
     c += '<button id="btn-confirm-start" class="btn btn-primary btn-sm hidden" onclick="confirmStartLocation()" style="width:100%; margin-top:5px;">تأكيد نقطة الانطلاق</button>';
     c += '</div>';
@@ -5037,7 +5040,10 @@ function renderTaxiPage() {
     // قسم نقطة الوصول
     c += '<div id="end-section" class="hidden" style="background:#fff3e0; padding:10px; border-radius:10px; margin-bottom:15px; border:1px solid #ffe0b2;">';
     c += '<label style="font-weight:bold; color:#e65100;">🏁 نقطة الوصول:</label>';
-    c += '<input type="text" id="end-location" placeholder="ابحث عن مكان الوصول..." oninput="searchLocation(this, \'end\')">';
+    c += '<div style="position:relative;">';
+    c += '<input type="text" id="end-location" placeholder="ابحث عن مكان الوصول..." oninput="searchLocation(this, \'end\')" style="padding-left:35px;">';
+    c += '<i class="fa-solid fa-trash" onclick="clearLocation(\'end\')" style="position:absolute; left:10px; top:15px; color:#e74c3c; cursor:pointer; display:none;" id="clear-end"></i>';
+    c += '</div>';
     c += '<div id="end-suggestions" class="hidden" style="background:white; border:1px solid #ddd; border-radius:5px; margin-top:5px; max-height:150px; overflow-y:auto; position:relative; z-index:1000;"></div>';
     c += '<button id="btn-confirm-end" class="btn btn-accent btn-sm hidden" onclick="confirmEndLocation()" style="width:100%; margin-top:5px;">تأكيد نقطة الوصول</button>';
     c += '</div>';
@@ -5055,9 +5061,8 @@ function renderTaxiPage() {
     // إعادة تصفير المتغيرات
     window.startLatLng = null;
     window.endLatLng = null;
-    if (map) { map.remove(); map = null; } // تدمير الخريطة القديمة إن وجدت
+    if (map) { map.remove(); map = null; }
     
-    // إغلاق أي اقتراحات مفتوحة
     document.addEventListener('click', function(e) {
         if (!e.target.closest('#start-location') && !e.target.closest('#start-suggestions')) {
             var s1 = document.getElementById('start-suggestions');
@@ -5072,6 +5077,9 @@ function renderTaxiPage() {
     setTimeout(initMap, 100);
 }
 
+// ==========================================
+// 1. إعداد الخريطة الجديدة (Leaflet) مع طبقة احترافية
+// ==========================================
 function initMap() {
     var mapElement = document.getElementById('map');
     if (!mapElement) return;
@@ -5082,9 +5090,10 @@ function initMap() {
     // إنشاء الخريطة
     map = L.map('map').setView(defaultLocation, 12);
 
-    // إضافة طبقة OpenStreetMap
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        attribution: '&copy; OpenStreetMap',
+    // ✅ استخدام طبقة خرائط احترافية (CartoDB Voyager) تشبه جوجل مابس
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+        attribution: '&copy; OpenStreetMap &copy; CARTO',
+        subdomains: 'abcd',
         maxZoom: 19
     }).addTo(map);
 
@@ -5098,43 +5107,46 @@ function initMap() {
         fetch('https://nominatim.openstreetmap.org/reverse?format=json&lat=' + lat + '&lon=' + lng + '&accept-language=ar')
         .then(res => res.json())
         .then(data => {
+            // استخدام الاسم المختصر أو الاسم الكامل
             var placeName = data.display_name || (lat.toFixed(5) + ', ' + lng.toFixed(5));
 
             if (!window.startLatLng) {
-                // تحديد الانطلاق
                 window.startLatLng = latLng;
                 if (startMarker) map.removeLayer(startMarker);
                 startMarker = L.marker(latLng).addTo(map).bindPopup('نقطة الانطلاق').openPopup();
                 document.getElementById('start-location').value = placeName;
-                map.setView(latLng, 16);
+                document.getElementById('clear-start').style.display = 'block'; // إظهار زر الحذف
                 document.getElementById('btn-confirm-start').classList.remove('hidden');
+                map.setView(latLng, 16);
             } else if (!window.endLatLng) {
-                // تحديد الوصول
                 window.endLatLng = latLng;
                 if (endMarker) map.removeLayer(endMarker);
                 endMarker = L.marker(latLng).addTo(map).bindPopup('نقطة الوصول').openPopup();
                 document.getElementById('end-location').value = placeName;
-                map.setView(latLng, 16);
+                document.getElementById('clear-end').style.display = 'block'; // إظهار زر الحذف
                 document.getElementById('btn-confirm-end').classList.remove('hidden');
+                map.setView(latLng, 16);
             }
         })
         .catch(() => {
-            // إذا فشل جلب الاسم، نستخدم الإحداثيات
+            // في حال فشل الاتصال، نعرض الإحداثيات
             var placeName = (lat.toFixed(5) + ', ' + lng.toFixed(5));
             if (!window.startLatLng) {
                 window.startLatLng = latLng;
                 if (startMarker) map.removeLayer(startMarker);
                 startMarker = L.marker(latLng).addTo(map).bindPopup('نقطة الانطلاق').openPopup();
                 document.getElementById('start-location').value = placeName;
-                map.setView(latLng, 16);
+                document.getElementById('clear-start').style.display = 'block';
                 document.getElementById('btn-confirm-start').classList.remove('hidden');
+                map.setView(latLng, 16);
             } else if (!window.endLatLng) {
                 window.endLatLng = latLng;
                 if (endMarker) map.removeLayer(endMarker);
                 endMarker = L.marker(latLng).addTo(map).bindPopup('نقطة الوصول').openPopup();
                 document.getElementById('end-location').value = placeName;
-                map.setView(latLng, 16);
+                document.getElementById('clear-end').style.display = 'block';
                 document.getElementById('btn-confirm-end').classList.remove('hidden');
+                map.setView(latLng, 16);
             }
         });
     });
@@ -5176,14 +5188,16 @@ function searchLocation(inputElement, type) {
                         window.startLatLng = latLng;
                         if (startMarker) map.removeLayer(startMarker);
                         startMarker = L.marker(latLng).addTo(map).bindPopup('نقطة الانطلاق').openPopup();
-                        map.setView(latLng, 16);
+                        document.getElementById('clear-start').style.display = 'block'; // إظهار زر الحذف
                         document.getElementById('btn-confirm-start').classList.remove('hidden');
+                        map.setView(latLng, 16);
                     } else {
                         window.endLatLng = latLng;
                         if (endMarker) map.removeLayer(endMarker);
                         endMarker = L.marker(latLng).addTo(map).bindPopup('نقطة الوصول').openPopup();
-                        map.setView(latLng, 16);
+                        document.getElementById('clear-end').style.display = 'block'; // إظهار زر الحذف
                         document.getElementById('btn-confirm-end').classList.remove('hidden');
+                        map.setView(latLng, 16);
                     }
                 };
                 suggestionsBox.appendChild(div);
@@ -5315,4 +5329,24 @@ async function submitRideRequest() {
     } catch (err) {
         Swal.fire('خطأ', err.message, 'error');
     }
+}
+
+function clearLocation(type) {
+    if (type === 'start') {
+        window.startLatLng = null;
+        document.getElementById('start-location').value = '';
+        document.getElementById('clear-start').style.display = 'none';
+        document.getElementById('btn-confirm-start').classList.add('hidden');
+        if (startMarker) { map.removeLayer(startMarker); startMarker = null; }
+    } else {
+        window.endLatLng = null;
+        document.getElementById('end-location').value = '';
+        document.getElementById('clear-end').style.display = 'none';
+        document.getElementById('btn-confirm-end').classList.add('hidden');
+        if (endMarker) { map.removeLayer(endMarker); endMarker = null; }
+    }
+    // إخفاء تفاصيل السعر والمسار عند حذف أي نقطة
+    document.getElementById('ride-price-details').classList.add('hidden');
+    document.getElementById('btn-request-ride').classList.add('hidden');
+    if (routeLayer) { map.removeLayer(routeLayer); routeLayer = null; }
 }
