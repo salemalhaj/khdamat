@@ -4884,13 +4884,11 @@ async function renderDriverPage() {
         c += '<p>سعر الكيلو: <b>' + driver.price_per_km + ' د.ل</b></p>';
         
         if (driver.status === 'approved') {
-            // ✅ قسم الرحلات النشطة (التي قبلها السائق)
             c += '<div id="active-ride-container" style="margin-top:15px; border-top:1px solid #ddd; padding-top:15px;">';
             c += '<h4 style="color:var(--accent);">🚕 رحلتي الحالية:</h4>';
             c += '<div id="active-ride">جاري التحميل...</div>';
             c += '</div>';
 
-            // ✅ قسم الطلبات المتاحة (تظهر فقط إذا لم تكن هناك رحلة نشطة)
             c += '<div id="available-rides-container" style="margin-top:15px; border-top:1px solid #ddd; padding-top:15px;">';
             c += '<h4 style="color:var(--primary);">📋 الطلبات المتاحة:</h4>';
             c += '<div id="available-rides">جاري تحميل الطلبات...</div>';
@@ -4901,7 +4899,6 @@ async function renderDriverPage() {
 
     container.innerHTML = c;
     
-    // جلب الرحلات إذا كان السائق مقبولاً
     if (driver && driver.status === 'approved') {
         loadActiveRide();
         loadAvailableRides();
@@ -4936,10 +4933,13 @@ async function loadActiveRide() {
     html += '<span style="font-size:12px;">إلى: ' + escHtml(ride.end_location) + '</span><br>';
     html += '<span style="font-size:14px;">المسافة: <b>' + ride.distance_km + ' كم</b> | السعر: <b>' + ride.price + ' د.ل</b></span><br>';
     
+    // ✅ زر تتبع موقع الراكب
+    html += '<button class="btn btn-accent" onclick="showLiveTracking(\'' + ride.id + '\', true)" style="margin-top:10px; width:100%;">📍 تتبع موقع الراكب</button>';
+
     if (ride.status === 'accepted') {
         html += '<button class="btn btn-primary" onclick="startRide(\'' + ride.id + '\')" style="margin-top:10px; width:100%;">بدء الرحلة</button>';
     } else if (ride.status === 'in_progress') {
-        html += '<button class="btn btn-accent" onclick="completeRide(\'' + ride.id + '\')" style="margin-top:10px; width:100%;">إنهاء الرحلة</button>';
+        html += '<button class="btn btn-primary" onclick="completeRide(\'' + ride.id + '\')" style="margin-top:10px; width:100%;">إنهاء الرحلة</button>';
     }
     
     html += '</div>';
@@ -5172,10 +5172,54 @@ async function rejectDriver(userId) {
 var map, startMarker = null, endMarker = null;
 var routeLayer = null;
 
-function renderTaxiPage() {
+async function renderTaxiPage() {
     var container = document.getElementById('page-taxi');
     if (!container) return;
 
+    container.innerHTML = '<div class="card"><p style="text-align:center;"><i class="fa-solid fa-spinner fa-spin"></i> جاري التحميل...</p></div>';
+
+    // 1. التحقق من وجود رحلة نشطة للراكب
+    var activeRes = await _supabase.from('rides')
+        .select('*')
+        .eq('client_id', currentUser.id)
+        .in('status', ['accepted', 'in_progress', 'completed'])
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+    if (activeRes.data) {
+        // عرض الرحلة النشطة
+        var ride = activeRes.data;
+        var statusText = '';
+        var statusColor = '';
+        var showConfirmBtn = false;
+
+        if (ride.status === 'accepted') { statusText = '🚕 السائق في الطريق إليك'; statusColor = '#f39c12'; }
+        else if (ride.status === 'in_progress') { statusText = '🛣️ أنت في الرحلة الآن'; statusColor = '#3498db'; }
+        else if (ride.status === 'completed') { statusText = '🏁 وصلت! يرجى تأكيد الدفع'; statusColor = '#27ae60'; showConfirmBtn = true; }
+
+        var c = '<h2 style="color:var(--primary); margin-bottom:15px;"><i class="fa-solid fa-taxi"></i> رحلتي الحالية</h2>';
+        c += '<div class="card" style="border-right:4px solid ' + statusColor + ';">';
+        c += '<h4 style="color:' + statusColor + '; margin-bottom:10px;">' + statusText + '</h4>';
+        c += '<p style="font-size:13px;">من: <b>' + escHtml(ride.start_location) + '</b></p>';
+        c += '<p style="font-size:13px;">إلى: <b>' + escHtml(ride.end_location) + '</b></p>';
+        c += '<p style="font-size:14px;">المسافة: <b>' + ride.distance_km + ' كم</b> | السعر: <b style="color:var(--accent); font-size:18px;">' + ride.price + ' د.ل</b></p>';
+        
+        // ✅ زر تتبع السيارة (يظهر فقط إذا كانت الرحلة مقبولة أو قيد التنفيذ)
+        if (ride.status === 'accepted' || ride.status === 'in_progress') {
+            c += '<button class="btn btn-accent" onclick="showLiveTracking(\'' + ride.id + '\', false)" style="margin-top:15px;">📍 تتبع موقع السيارة</button>';
+        }
+
+        if (showConfirmBtn) {
+            c += '<button class="btn btn-primary" onclick="confirmRidePayment(\'' + ride.id + '\')" style="margin-top:15px;">تأكيد الاستلام والدفع</button>';
+        }
+        c += '</div>';
+        
+        container.innerHTML = c;
+        return; // لا نعرض واجهة الطلب الجديدة
+    }
+
+    // 2. إذا لم توجد رحلة نشطة، نعرض واجهة الطلب المعتادة
     var c = '<h2 style="color:var(--primary); margin-bottom:15px;"><i class="fa-solid fa-taxi"></i> اطلب رحلتك</h2>';
     c += '<div class="card">';
     
@@ -5545,4 +5589,108 @@ function clearLocation(type) {
         map.removeLayer(routeLayer); 
         routeLayer = null; 
     }
+}
+
+// دالة تأكيد الاستلام والدفع من قبل الراكب
+async function confirmRidePayment(rideId) {
+    var confirm = await Swal.fire({
+        title: 'تأكيد الدفع',
+        text: 'هل وصلت إلى وجهتك؟ سيتم تحرير المبلغ للسائق.',
+        icon: 'question',
+        showCancelButton: true,
+        confirmButtonText: 'نعم، وصلت',
+        cancelButtonText: 'لم أصل بعد'
+    });
+    if (!confirm.isConfirmed) return;
+
+    Swal.fire({ title: 'جاري تحرير المبلغ...', allowOutsideClick: false, didOpen: function() { Swal.showLoading(); } });
+
+    var res = await _supabase.rpc('complete_ride_payment', { p_ride_id: rideId });
+
+    if (res.error) {
+        Swal.fire('خطأ', res.error.message, 'error');
+    } else {
+        Swal.fire('تم', 'تم الدفع بنجاح، شكراً لاستخدامك خدماتنا!', 'success');
+        renderTaxiPage(); // تحديث الصفحة (ستعود لواجهة الطلب)
+    }
+}
+
+// دالة عرض التتبع المباشر للراكب
+async function showLiveTracking(ride) {
+    var container = document.getElementById('page-taxi');
+    
+    var c = '<h2 style="color:var(--primary); margin-bottom:15px;"><i class="fa-solid fa-map-location-dot"></i> تتبع الرحلة</h2>';
+    c += '<div class="card" style="padding:0; overflow:hidden;">';
+    c += '<div id="tracking-map" style="width:100%; height:400px; background:#eee;"></div>';
+    c += '</div>';
+    c += '<button class="btn btn-danger" onclick="cancelTracking()" style="margin-top:15px;">إغلاق التتبع</button>';
+    
+    container.innerHTML = c;
+    
+    // تهيئة الخريطة
+    var map = L.map('tracking-map').setView([ride.start_lat || 32.8872, ride.start_lng || 13.1913], 14);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(map);
+    
+    var driverMarker = null;
+    var clientMarker = null;
+    
+    // تحديث المواقع كل 5 ثواني
+    window.trackingInterval = setInterval(async function() {
+        var res = await _supabase.from('rides').select('driver_lat, driver_lng, client_lat, client_lng, status').eq('id', ride.id).single();
+        if (res.data) {
+            // تحديث علامة السائق
+            if (res.data.driver_lat && res.data.driver_lng) {
+                if (driverMarker) {
+                    driverMarker.setLatLng([res.data.driver_lat, res.data.driver_lng]);
+                } else {
+                    driverMarker = L.marker([res.data.driver_lat, res.data.driver_lng], {
+                        icon: L.divIcon({ html: '<i class="fa-solid fa-car" style="font-size:24px; color:#f39c12;"></i>', className: 'custom-icon' })
+                    }).addTo(map);
+                }
+            }
+            
+            // تحديث علامة الراكب
+            if (res.data.client_lat && res.data.client_lng) {
+                if (clientMarker) {
+                    clientMarker.setLatLng([res.data.client_lat, res.data.client_lng]);
+                } else {
+                    clientMarker = L.marker([res.data.client_lat, res.data.client_lng], {
+                        icon: L.divIcon({ html: '<i class="fa-solid fa-user" style="font-size:24px; color:#3498db;"></i>', className: 'custom-icon' })
+                    }).addTo(map);
+                }
+            }
+        }
+    }, 5000);
+}
+
+function cancelTracking() {
+    if (window.trackingInterval) clearInterval(window.trackingInterval);
+    renderTaxiPage(); // العودة لصفحة التاكسي
+}
+
+// دالة بدء إرسال الموقع (للسائق والراكب)
+function startLocationSharing(rideId, isDriver) {
+    if (window.locationInterval) clearInterval(window.locationInterval);
+    
+    window.locationInterval = setInterval(function() {
+        if (navigator.geolocation) {
+            navigator.geolocation.getCurrentPosition(function(position) {
+                var lat = position.coords.latitude;
+                var lng = position.coords.longitude;
+                
+                var updateData = {};
+                if (isDriver) {
+                    updateData = { driver_lat: lat, driver_lng: lng };
+                } else {
+                    updateData = { client_lat: lat, client_lng: lng };
+                }
+                
+                _supabase.from('rides').update(updateData).eq('id', rideId).then(function() {});
+            });
+        }
+    }, 5000);
+}
+
+function stopLocationSharing() {
+    if (window.locationInterval) clearInterval(window.locationInterval);
 }
