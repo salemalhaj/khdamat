@@ -4858,14 +4858,12 @@ async function renderDriverPage() {
     
     container.innerHTML = '<div class="card"><p style="text-align:center;"><i class="fa-solid fa-spinner fa-spin"></i> جاري التحميل...</p></div>';
 
-    // جلب بيانات السائق إن وجدت
     var res = await _supabase.from('drivers').select('*').eq('user_id', currentUser.id).maybeSingle();
     var driver = res.data;
 
     var c = '<h2 style="color:var(--primary); margin-bottom:15px;"><i class="fa-solid fa-car"></i> لوحة تحكم السائق</h2>';
 
     if (!driver) {
-        // إذا لم يكن سائقاً، نعرض له فورم التسجيل
         c += '<div class="card">';
         c += '<h4>انضم كسائق</h4>';
         c += '<p style="font-size:13px; color:#666; margin-bottom:15px;">لبدء العمل، يرجى رفع المستندات المطلوبة.</p>';
@@ -4877,7 +4875,6 @@ async function renderDriverPage() {
         c += '<button class="btn btn-primary" onclick="submitDriverApplication()" style="margin-top:15px;">إرسال الطلب للمراجعة</button>';
         c += '</div>';
     } else {
-        // إذا كان سائقاً، نعرض له حالته
         var statusText = driver.status === 'pending' ? '⏳ بانتظار المراجعة' : (driver.status === 'approved' ? '✅ مقبول (نشط)' : '❌ مرفوض');
         var statusColor = driver.status === 'pending' ? '#f39c12' : (driver.status === 'approved' ? '#27ae60' : '#e74c3c');
         
@@ -4885,13 +4882,174 @@ async function renderDriverPage() {
         c += '<h4>حالة الحساب: <span style="color:' + statusColor + ';">' + statusText + '</span></h4>';
         c += '<p>موديل السيارة: <b>' + driver.car_model + '</b></p>';
         c += '<p>سعر الكيلو: <b>' + driver.price_per_km + ' د.ل</b></p>';
+        
         if (driver.status === 'approved') {
-            c += '<button class="btn btn-accent" onclick="navTo(\'driver-rides\')">استلام الطلبات</button>';
+            // ✅ قسم الرحلات النشطة (التي قبلها السائق)
+            c += '<div id="active-ride-container" style="margin-top:15px; border-top:1px solid #ddd; padding-top:15px;">';
+            c += '<h4 style="color:var(--accent);">🚕 رحلتي الحالية:</h4>';
+            c += '<div id="active-ride">جاري التحميل...</div>';
+            c += '</div>';
+
+            // ✅ قسم الطلبات المتاحة (تظهر فقط إذا لم تكن هناك رحلة نشطة)
+            c += '<div id="available-rides-container" style="margin-top:15px; border-top:1px solid #ddd; padding-top:15px;">';
+            c += '<h4 style="color:var(--primary);">📋 الطلبات المتاحة:</h4>';
+            c += '<div id="available-rides">جاري تحميل الطلبات...</div>';
+            c += '</div>';
         }
         c += '</div>';
     }
 
     container.innerHTML = c;
+    
+    // جلب الرحلات إذا كان السائق مقبولاً
+    if (driver && driver.status === 'approved') {
+        loadActiveRide();
+        loadAvailableRides();
+    }
+}
+
+// دالة جلب الرحلة النشطة للسائق
+async function loadActiveRide() {
+    var box = document.getElementById('active-ride');
+    var availableBox = document.getElementById('available-rides-container');
+    if (!box) return;
+
+    // جلب الرحلة التي قبلها السائق ولم تكتمل بعد
+    var res = await _supabase.from('rides')
+        .select('*')
+        .eq('driver_id', currentUser.id)
+        .in('status', ['accepted', 'in_progress'])
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+    if (!res.data) {
+        box.innerHTML = '<p style="text-align:center; color:#999;">لا توجد رحلة نشطة حالياً.</p>';
+        if (availableBox) availableBox.style.display = 'block'; // إظهار الطلبات المتاحة
+        return;
+    }
+
+    var ride = res.data;
+    var html = '';
+    html += '<div class="card" style="padding:15px; border-right:4px solid var(--accent); background:#fff8e1;">';
+    html += '<span style="font-size:12px;">من: ' + escHtml(ride.start_location) + '</span><br>';
+    html += '<span style="font-size:12px;">إلى: ' + escHtml(ride.end_location) + '</span><br>';
+    html += '<span style="font-size:14px;">المسافة: <b>' + ride.distance_km + ' كم</b> | السعر: <b>' + ride.price + ' د.ل</b></span><br>';
+    
+    if (ride.status === 'accepted') {
+        html += '<button class="btn btn-primary" onclick="startRide(\'' + ride.id + '\')" style="margin-top:10px; width:100%;">بدء الرحلة</button>';
+    } else if (ride.status === 'in_progress') {
+        html += '<button class="btn btn-accent" onclick="completeRide(\'' + ride.id + '\')" style="margin-top:10px; width:100%;">إنهاء الرحلة</button>';
+    }
+    
+    html += '</div>';
+    box.innerHTML = html;
+    
+    if (availableBox) availableBox.style.display = 'none'; // إخفاء الطلبات المتاحة حتى تنتهي الرحلة
+}
+
+// دالة بدء الرحلة
+async function startRide(rideId) {
+    Swal.fire({ title: 'جاري بدء الرحلة...', didOpen: function() { Swal.showLoading(); } });
+    var res = await _supabase.from('rides').update({ status: 'in_progress' }).eq('id', rideId);
+    if (res.error) return Swal.fire('خطأ', res.error.message, 'error');
+    Swal.fire('تم', 'بدأت الرحلة!', 'success');
+    renderDriverPage();
+}
+
+// دالة إنهاء الرحلة
+async function completeRide(rideId) {
+    Swal.fire({ title: 'جاري إنهاء الرحلة...', didOpen: function() { Swal.showLoading(); } });
+    var res = await _supabase.from('rides').update({ status: 'completed' }).eq('id', rideId);
+    if (res.error) return Swal.fire('خطأ', res.error.message, 'error');
+    Swal.fire('تم', 'تم إنهاء الرحلة! بانتظار تأكيد الراكب.', 'success');
+    renderDriverPage();
+}
+
+// دالة جلب الطلبات المتاحة
+async function loadAvailableRides() {
+    var box = document.getElementById('available-rides');
+    if (!box) return;
+
+    var res = await _supabase.from('rides').select('*').eq('status', 'pending').order('created_at', { ascending: false });
+
+    if (!res.data || res.data.length === 0) {
+        box.innerHTML = '<p style="text-align:center; color:#999;">لا توجد طلبات متاحة حالياً.</p>';
+        return;
+    }
+
+    var html = '';
+    res.data.forEach(function(ride) {
+        html += '<div class="card" style="padding:15px; margin-bottom:10px; border-right:4px solid var(--accent);">';
+        html += '<strong>نوع الرحلة: ' + (ride.ride_type === 'taxi' ? '🚕 تاكسي' : '📦 توصيل') + '</strong><br>';
+        html += '<span style="font-size:12px;">من: ' + escHtml(ride.start_location) + '</span><br>';
+        html += '<span style="font-size:12px;">إلى: ' + escHtml(ride.end_location) + '</span><br>';
+        html += '<span style="font-size:14px;">المسافة: <b>' + ride.distance_km + ' كم</b></span><br>';
+        html += '<span style="font-size:16px; color:var(--accent);">السعر: <b>' + ride.price + ' د.ل</b></span><br>';
+        html += '<button class="btn btn-accent btn-sm" onclick="acceptRide(\'' + ride.id + '\')" style="margin-top:10px; width:100%;">قبول الرحلة</button>';
+        html += '</div>';
+    });
+    box.innerHTML = html;
+}
+
+// دالة قبول الرحلة
+async function acceptRide(rideId) {
+    var confirm = await Swal.fire({
+        title: 'قبول الرحلة',
+        text: 'هل أنت متأكد من قبول هذه الرحلة؟ سيتم حجز المبلغ من الراكب.',
+        icon: 'question',
+        showCancelButton: true,
+        confirmButtonText: 'نعم، اقبل',
+        cancelButtonText: 'تراجع'
+    });
+    if (!confirm.isConfirmed) return;
+
+    Swal.fire({ title: 'جاري القبول وحجز المبلغ...', allowOutsideClick: false, didOpen: function() { Swal.showLoading(); } });
+
+    try {
+        // 1. جلب تفاصيل الرحلة
+        var rideRes = await _supabase.from('rides').select('*').eq('id', rideId).single();
+        if (rideRes.error || !rideRes.data) throw new Error('لم يتم العثور على الرحلة');
+        var ride = rideRes.data;
+
+        // 2. جلب محفظة الراكب والتأكد من الرصيد
+        var walletRes = await _supabase.from('wallets').select('*').eq('user_id', ride.client_id).single();
+        if (walletRes.error || !walletRes.data) throw new Error('محفظة الراكب غير موجودة');
+        var wallet = walletRes.data;
+        
+        if (Number(wallet.balance) < Number(ride.price)) {
+            throw new Error('رصيد الراكب غير كافٍ لإتمام هذه الرحلة');
+        }
+
+        // 3. خصم المبلغ من المتاح وإضافته للمعلق (حجز)
+        var updateWallet = await _supabase.from('wallets').update({
+            balance: Number(wallet.balance) - Number(ride.price),
+            pending_balance: Number(wallet.pending_balance || 0) + Number(ride.price)
+        }).eq('id', wallet.id);
+
+        if (updateWallet.error) throw new Error(updateWallet.error.message);
+
+        // 4. تحديث حالة الرحلة
+        var updateRide = await _supabase.from('rides').update({ 
+            status: 'accepted', 
+            driver_id: currentUser.id 
+        }).eq('id', rideId);
+
+        if (updateRide.error) {
+            // تراجع عن الخصم في حال فشل تحديث الرحلة
+            await _supabase.from('wallets').update({
+                balance: Number(wallet.balance),
+                pending_balance: Number(wallet.pending_balance || 0)
+            }).eq('id', wallet.id);
+            throw new Error(updateRide.error.message);
+        }
+
+        Swal.fire('تم', 'تم قبول الرحلة وحجز المبلغ بنجاح! يرجى التوجه للراكب.', 'success');
+        renderDriverPage(); // تحديث الصفحة
+
+    } catch (err) {
+        Swal.fire('فشل القبول', err.message, 'error');
+    }
 }
 
 // ==========================================
