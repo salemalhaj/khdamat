@@ -915,6 +915,7 @@ function navTo(page) {
     if (navTarget) navTarget.classList.add('active');
     
     if (page === 'home') renderHome();
+    if (page === 'daily-reward') renderDailyReward();
     if (page === 'wallet') renderWallet();
     if (page === 'recharge') renderRecharge();
     if (page === 'marketplace') renderMarketplace();
@@ -5693,4 +5694,72 @@ function startLocationSharing(rideId, isDriver) {
 
 function stopLocationSharing() {
     if (window.locationInterval) clearInterval(window.locationInterval);
+}
+
+// ==========================================
+// صفحة المكافآت اليومية
+// ==========================================
+async function renderDailyReward() {
+    var container = document.getElementById('page-daily-reward');
+    if (!container) return;
+
+    container.innerHTML = '<div class="card"><p style="text-align:center;"><i class="fa-solid fa-spinner fa-spin"></i> جاري التحميل...</p></div>';
+
+    // جلب حالة المستخدم الحالية
+    var res = await _supabase.from('daily_rewards').select('*').eq('user_id', currentUser.id).maybeSingle();
+    var streak = res.data ? res.data.current_streak : 0;
+    var lastDate = res.data ? res.data.last_claim_date : null;
+    
+    // التحقق إذا كان قد استلم اليوم (بمقارنة التاريخ)
+    var today = new Date().toISOString().split('T')[0];
+    var isClaimedToday = (lastDate === today);
+
+    var c = '<h2 style="color:var(--primary); margin-bottom:15px;"><i class="fa-solid fa-gift"></i> المكافأة اليومية</h2>';
+    c += '<div class="card" style="text-align:center;">';
+    c += '<p style="font-size:14px; margin-bottom:15px;">ادخل كل يوم لمدة 7 أيام واحصل على <b>0.07 د.ل</b> في اليوم السابع!</p>';
+
+    // رسم الأيام السبعة
+    c += '<div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:10px; margin-bottom:20px;">';
+    for (var i = 1; i <= 7; i++) {
+        var isCompleted = i <= streak;
+        var isCurrent = (i === streak + 1) && !isClaimedToday;
+        
+        var bgColor = isCompleted ? '#27ae60' : (isCurrent ? '#f39c12' : '#eee');
+        var textColor = (isCompleted || isCurrent) ? 'white' : '#999';
+        var icon = isCompleted ? '<i class="fa-solid fa-check-circle"></i>' : (i === 7 ? '<i class="fa-solid fa-gift" style="font-size:24px;"></i>' : '<span style="font-size:18px;">' + i + '</span>');
+
+        c += '<div style="background:' + bgColor + '; color:' + textColor + '; padding:15px 5px; border-radius:10px; display:flex; flex-direction:column; justify-content:center; align-items:center; height:80px;">';
+        c += icon;
+        c += '<span style="font-size:12px; margin-top:5px; font-weight:bold;">' + (i === 7 ? '0.07 د.ل' : '0.01 د.ل') + '</span>';
+        c += '</div>';
+    }
+    c += '</div>';
+
+    // زر الاستلام
+    if (isClaimedToday) {
+        c += '<button class="btn" style="background:#ccc; cursor:not-allowed;" disabled>لقد استلمت اليوم، عد غداً</button>';
+    } else {
+        c += '<button class="btn btn-primary" onclick="claimDailyReward()">استلام مكافأة اليوم</button>';
+    }
+    
+    c += '</div>';
+    container.innerHTML = c;
+}
+
+// دالة استلام المكافأة
+async function claimDailyReward() {
+    Swal.fire({ title: 'جاري الاستلام...', allowOutsideClick: false, didOpen: function() { Swal.showLoading(); } });
+
+    var res = await _supabase.rpc('claim_daily_reward');
+
+    if (res.error) {
+        Swal.fire('خطأ', res.error.message, 'error');
+    } else {
+        Swal.fire({
+            title: res.data.success ? 'تم' : 'تنبيه',
+            text: res.data.message,
+            icon: res.data.success ? 'success' : 'warning'
+        });
+        renderDailyReward(); // تحديث الصفحة
+    }
 }
