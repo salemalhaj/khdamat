@@ -1,4 +1,4 @@
-const CACHE_NAME = 'khdamat-v62';  // ← رقم جديد لإجبار التحديث
+const CACHE_NAME = 'khdamat-v63';  // ← رقم جديد لإجبار التحديث
 const STATIC_ASSETS = [
     './style.css',
     './cards.js'
