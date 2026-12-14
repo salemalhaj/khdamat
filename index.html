@@ -37,7 +37,7 @@
                 
                 <div style="display:flex; justify-content:space-between; margin-top:10px; gap:10px;">
                     <a href="#" id="link-forgot-password" style="color:var(--primary); font-size:13px; font-weight:bold; text-decoration:none; flex:1; text-align:right;"><i class="fa-solid fa-lock"></i> نسيت كلمة المرور؟</a>
-                    <a href="#" id="link-forgot-email" style="color:var(--accent); font-size:13px; font-weight:bold; text-decoration:none; flex:1; text-align:left;">📧 نسيت بريدك؟</a>
+                    <a href="#" id="link-forgot-email" style="color:var(--accent); font-size:13px; font-weight:bold; text-decoration:none; flex:1; text-align:left;"><i class="fa-solid fa-envelope"></i> نسيت بريدك؟</a>
                 </div>
                 <div style="margin-top:15px; padding-top:15px; border-top:1px solid var(--border);">
                     <a href="#" id="link-to-signup" style="color:var(--accent); font-size:14px; font-weight:bold; text-decoration:none; display:block;" data-i18n="create_acc">أنشئ حساباً جديداً</a>
@@ -58,7 +58,7 @@
                 </select>
                 <div class="recovery-section" id="recovery-section">
                     <div class="recovery-header" onclick="toggleRecoverySection()">
-                        <span>🔐 بيانات استعادة البريد (اختيارية)</span>
+                        <span><i class="fa-solid fa-lock"></i> بيانات استعادة البريد (اختيارية)</span>
                         <i class="fa-solid fa-chevron-down" id="recovery-toggle-icon"></i>
                     </div>
                     <p class="recovery-hint">هذه البيانات ليست إجبارية، إنما لإستعادة بريدك الإلكتروني في حال نسيانه فقط.</p>
@@ -148,7 +148,7 @@
             if (auth) {
                 auth.innerHTML = '<div style="text-align:center; padding:60px 20px; min-height:60vh; display:flex; flex-direction:column; justify-content:center; align-items:center;">' +
                     '<i class="fa-solid fa-spinner fa-spin" style="font-size:48px; color:#1e7d22; margin-bottom:20px;"></i>' +
-                    '<p style="color:#1e7d22; font-size:16px; font-weight:bold;">⏳ جاري التحقق من الرابط...</p>' +
+                    '<p style="color:#1e7d22; font-size:16px; font-weight:bold;">جاري التحقق من الرابط...</p>' +
                     '<p style="color:#666; font-size:13px; margin-top:8px;">يرجى الانتظار قليلاً</p>' +
                     '</div>';
             }
