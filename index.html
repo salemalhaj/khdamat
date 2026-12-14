@@ -22,28 +22,43 @@
 <body>
 
     <div id="auth-container">
-        <div id="login-screen" class="container" style="margin-top: 40px;">
-            <div class="card" style="text-align:center;">
-                <div style="display:flex; justify-content:flex-end; margin-bottom:10px; gap:8px;">
-                    <button class="theme-toggle" id="btn-lang-top" style="background:var(--primary);"><i class="fa-solid fa-language"></i></button>
-                    <button class="theme-toggle" id="btn-theme-top" style="background:var(--primary);"><i class="fa-solid fa-moon"></i></button>
+        <div id="login-screen" class="container" style="margin-top: 0; padding-top: 0;">
+            
+            <!-- ✅ القسم العلوي: الخلفية المنحنية بتدرج أخضر وبرتقالي -->
+            <div style="background: linear-gradient(135deg, #1e7d22 0%, #f39200 100%); width: 100%; height: 220px; border-bottom-left-radius: 50% 20%; border-bottom-right-radius: 50% 20%; position: relative; display: flex; justify-content: center; align-items: center; margin-bottom: 20px; box-shadow: 0 10px 20px rgba(0,0,0,0.1);">
+                
+                <!-- الشعار (بحجم مناسب) -->
+                <img src="logo.png" alt="Logo" style="width: 90px; height: 90px; object-fit: contain; background: white; padding: 10px; border-radius: 20px; box-shadow: 0 5px 15px rgba(0,0,0,0.2);" onerror="this.src='https://cdn-icons-png.flaticon.com/512/3135/3135715.png'">
+                
+                <!-- أزرار اللغة والوضع الليلي في الأعلى -->
+                <div style="position:absolute; top: 20px; right: 20px; display:flex; gap:8px;">
+                    <button class="theme-toggle" id="btn-lang-top" style="background:rgba(255,255,255,0.2); color:white; border: 1px solid rgba(255,255,255,0.3);"><i class="fa-solid fa-language"></i></button>
+                    <button class="theme-toggle" id="btn-theme-top" style="background:rgba(255,255,255,0.2); color:white; border: 1px solid rgba(255,255,255,0.3);"><i class="fa-solid fa-moon"></i></button>
                 </div>
-                <img src="logo.png" alt="Logo" class="logo-img" onerror="this.src='https://cdn-icons-png.flaticon.com/512/3135/3135715.png'">
-                <h2 style="color:var(--primary); margin-bottom:5px;" data-i18n="app_name">منصة خدمات</h2>
-                <p style="color:var(--text-muted); font-size:13px; margin-bottom:20px;" data-i18n="login_title">سجل دخولك</p>
+            </div>
+
+            <!-- ✅ القسم السفلي: الفورم -->
+            <div class="card" style="text-align:center; box-shadow: none; border: none; margin-top: -10px;">
+                <h2 style="color:var(--primary); margin-bottom:5px; font-size:26px; font-weight:800;" data-i18n="app_name">منصة خدمات</h2>
+                <p style="color:var(--text-muted); font-size:14px; margin-bottom:25px;" data-i18n="login_title">سجل دخولك</p>
+                
                 <input type="email" id="login-email" data-i18n-placeholder="email" placeholder="البريد الإلكتروني">
                 <input type="password" id="login-password" data-i18n-placeholder="password" placeholder="كلمة المرور">
-                <button class="btn btn-primary" id="btn-do-login" data-i18n="login_btn">دخول</button>
                 
-                <div style="display:flex; justify-content:space-between; margin-top:10px; gap:10px;">
+                <button class="btn btn-primary" id="btn-do-login" data-i18n="login_btn" style="margin-top:10px;">دخول</button>
+                
+                <div style="display:flex; justify-content:space-between; margin-top:15px; gap:10px;">
                     <a href="#" id="link-forgot-password" style="color:var(--primary); font-size:13px; font-weight:bold; text-decoration:none; flex:1; text-align:right;"><i class="fa-solid fa-lock"></i> نسيت كلمة المرور؟</a>
                     <a href="#" id="link-forgot-email" style="color:var(--accent); font-size:13px; font-weight:bold; text-decoration:none; flex:1; text-align:left;"><i class="fa-solid fa-envelope"></i> نسيت بريدك؟</a>
                 </div>
-                <div style="margin-top:15px; padding-top:15px; border-top:1px solid var(--border);">
+                
+                <div style="margin-top:20px; padding-top:15px; border-top:1px solid var(--border);">
                     <a href="#" id="link-to-signup" style="color:var(--accent); font-size:14px; font-weight:bold; text-decoration:none; display:block;" data-i18n="create_acc">أنشئ حساباً جديداً</a>
                 </div>
             </div>
         </div>
+        
+        <!-- شاشة التسجيل (بقيت كما هي، يمكنك تطبيق نفس التصميم عليها لاحقاً إذا أردت) -->
         <div id="signup-screen" class="container hidden" style="margin-top: 30px;">
             <div class="card" style="text-align:center;">
                 <img src="logo.png" alt="Logo" class="logo-img" onerror="this.src='https://cdn-icons-png.flaticon.com/512/3135/3135715.png'">
