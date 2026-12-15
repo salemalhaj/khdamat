@@ -649,21 +649,16 @@ async function loadUserSessions(userId) {
 function setupUI() {
     document.getElementById('auth-container').classList.add('hidden');
     document.getElementById('main-app').classList.remove('hidden');
-    document.getElementById('nav-admin').classList.add('hidden');
-    document.getElementById('nav-services').classList.remove('hidden');
-    document.getElementById('nav-orders').classList.remove('hidden');
-    
-    // ✅ إظهار زر السائق (مخفي افتراضياً في index.html)
-    var navDriver = document.getElementById('nav-driver');
-    if (navDriver) navDriver.classList.remove('hidden');
 
+    // ✅ إخفاء زر الإدارة افتراضياً (سيظهر فقط للمدير)
+    var navAdmin = document.getElementById('nav-admin');
+    if (navAdmin) navAdmin.classList.add('hidden');
+
+    // ✅ إذا كان مديراً، نظهر زر الإدارة
     if (userProfile.role === 'admin') {
-        document.getElementById('nav-admin').classList.remove('hidden');
-        document.getElementById('nav-services').classList.add('hidden');
-        document.getElementById('nav-orders').classList.add('hidden');
-        if (navDriver) navDriver.classList.add('hidden'); // إخفاء زر السائق عن المدير
+        if (navAdmin) navAdmin.classList.remove('hidden');
     }
-    
+
     applyTranslations();
     startLiveTimers();
     if (typeof loadNotifications === 'function') loadNotifications();
@@ -672,6 +667,15 @@ function setupUI() {
     
     // ✅ تشغيل التحديث التلقائي للسوق (فك التجميد وإشعارات النزاع)
     startMarketplaceRealtime();
+
+    // ✅ تحديث الرصيد في الهيدر (يظل مخفياً كنجوم)
+    setTimeout(async function() {
+        var wRes = await _supabase.from('wallets').select('balance, pending_balance').eq('user_id', currentUser.id).maybeSingle();
+        if (wRes.data) {
+            var display = document.getElementById('header-balance-display');
+            if (display) display.innerText = '****'; // يظل مخفياً حتى يضغط على العين
+        }
+    }, 1000);
 }
 
 // ✅ تسجيل خروج مع تأكيد + إصلاح مشكلة البقاء
@@ -951,7 +955,6 @@ var adStartTime = 0;
 
 function renderHome() {
     _supabase.from('wallets').select('balance').eq('user_id', currentUser.id).maybeSingle().then(function(wRes) {
-        var bal = wRes.data ? Number(wRes.data.balance).toFixed(2) : '0.00';
         var savedSec = localStorage.getItem('ad_duration_sec'); if (savedSec) adDuration = Number(savedSec) * 1000;
         var savedSpeed = localStorage.getItem('ad_speed_ms'); if (savedSpeed) adSpeed = Number(savedSpeed);
         _supabase.from('ads').select('*').order('created_at', { ascending: false }).then(function(adsRes) {
@@ -964,18 +967,85 @@ function renderHome() {
                 }
                 adsHtml = '<div id="pro-ads-box" style="margin: 0 auto 15px auto; max-width: 100%; user-select: none; -webkit-user-select: none;"><div style="display:flex; gap:5px; margin-bottom:8px; padding:0 5px;">' + bars + '</div><div id="ads-touch-area" style="position:relative; width:100%; border-radius:15px; overflow:hidden; cursor:pointer; touch-action:pan-y; text-align:center;"><img id="current-ad-img" src="' + escHtml(adsList[0].image_url || '') + '" style="width:100%; max-height:190px; object-fit:cover; border-radius:15px; display:block; margin:0 auto; transition:opacity ' + adSpeed + 'ms ease;"></div></div>';
             }
-            var c = adsHtml + '<div class="card" style="text-align:center; background: linear-gradient(135deg, var(--primary), var(--primary-light)); color: white;"><p style="font-size:14px; font-weight:600; opacity:0.9;">' + t('welcome') + escHtml(userProfile.full_name) + '</p><div class="balance" style="color:white;">' + bal + ' <span style="font-size:16px;">' + t('currency') + '</span></div><p style="font-size:12px; opacity:0.8;">' + t('balance_title') + '</p></div>';
+
+            // 1. الترحيب (فوق الإعلانات)
+            var c = '<div style="text-align:center; margin-bottom:15px;">';
+            c += '<h2 style="color:var(--primary); font-weight:800; font-size:22px;">' + t('welcome') + escHtml(userProfile.full_name) + '</h2>';
+            c += '</div>';
+
+            // 2. الإعلانات
+            c += adsHtml;
+
+            // 3. شبكة الخدمات
+            c += '<div class="card" style="padding:15px;">';
+            c += '<h4 style="margin-bottom:15px; color:var(--primary);"><i class="fa-solid fa-list"></i> الخدمات</h4>';
+            c += '<div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:15px;">';
+
+            // خدمة تعبئة الاشتراكات
+            c += '<div onclick="navTo(\'recharge\')" style="cursor:pointer; text-align:center; background:#f0f8ff; padding:15px; border-radius:15px; border:1px solid #bce;">';
+            c += '<i class="fa-solid fa-wifi" style="font-size:28px; color:#0056b3;"></i>';
+            c += '<div style="font-size:12px; font-weight:bold; margin-top:8px;">تعبئة الاشتراكات</div>';
+            c += '</div>';
+
+            // خدمة سوق الرصيد
+            c += '<div onclick="navTo(\'marketplace\')" style="cursor:pointer; text-align:center; background:#fff8e1; padding:15px; border-radius:15px; border:1px solid #ffe082;">';
+            c += '<i class="fa-solid fa-arrows-rotate" style="font-size:28px; color:#f39200;"></i>';
+            c += '<div style="font-size:12px; font-weight:bold; margin-top:8px;">سوق الرصيد</div>';
+            c += '</div>';
+
+            // خدمة التاكسي
+            c += '<div onclick="navTo(\'taxi\')" style="cursor:pointer; text-align:center; background:#e8f5e9; padding:15px; border-radius:15px; border:1px solid #c8e6c9;">';
+            c += '<i class="fa-solid fa-taxi" style="font-size:28px; color:#1e7d22;"></i>';
+            c += '<div style="font-size:12px; font-weight:bold; margin-top:8px;">تاكسي</div>';
+            c += '</div>';
+
+            // خدمة المتجر
             if (userProfile.role !== 'admin') {
-                c += '<div class="card" style="padding:15px; background:linear-gradient(135deg,#667eea,#764ba2); color:white; cursor:pointer;" onclick="navTo(\'cards\')"><div style="display:flex; justify-content:space-between; align-items:center;"><div><div style="font-size:16px; font-weight:bold;"><i class="fa-solid fa-store"></i> متجر البطاقات</div><div style="font-size:12px; opacity:0.85; margin-top:3px;">بطاقات، ألعاب، اشتراكات...</div></div><i class="fa-solid fa-chevron-left" style="font-size:20px;"></i></div></div>';
+                c += '<div onclick="navTo(\'cards\')" style="cursor:pointer; text-align:center; background:#f3e5f5; padding:15px; border-radius:15px; border:1px solid #e1bee7;">';
+                c += '<i class="fa-solid fa-store" style="font-size:28px; color:#9c27b0;"></i>';
+                c += '<div style="font-size:12px; font-weight:bold; margin-top:8px;">المتجر</div>';
+                c += '</div>';
             }
-            if (userProfile.role === 'provider') {
-                c += '<button class="btn btn-accent" onclick="showAddService()"><i class="fa-solid fa-plus"></i> ' + t('add_service') + '</button>';
-            } else if (userProfile.role === 'user') {
-                c += '<div class="grid-2"><button class="btn btn-accent" onclick="navTo(\'wallet\')"><i class="fa-solid fa-plus-circle"></i> ' + t('deposit') + '</button><button class="btn btn-primary" onclick="navTo(\'services\')"><i class="fa-solid fa-search"></i> ' + t('request_service') + '</button></div>';
-            } else if (userProfile.role === 'admin') {
-                c += '<button class="btn btn-accent" onclick="navTo(\'admin\')"><i class="fa-solid fa-shield-halved"></i> ' + t('admin_panel_btn') + '</button>';
+
+            // خدمة مكافأة يومية
+            c += '<div onclick="navTo(\'daily-reward\')" style="cursor:pointer; text-align:center; background:#fff3e0; padding:15px; border-radius:15px; border:1px solid #ffe0b2;">';
+            c += '<i class="fa-solid fa-gift" style="font-size:28px; color:#f39c12;"></i>';
+            c += '<div style="font-size:12px; font-weight:bold; margin-top:8px;">مكافأة يومية</div>';
+            c += '</div>';
+
+            // خدمة طلباتي (التي نقلناها من الشريط السفلي)
+            c += '<div onclick="navTo(\'orders\')" style="cursor:pointer; text-align:center; background:#e3f2fd; padding:15px; border-radius:15px; border:1px solid #90caf9;">';
+            c += '<i class="fa-solid fa-clipboard-list" style="font-size:28px; color:#1976d2;"></i>';
+            c += '<div style="font-size:12px; font-weight:bold; margin-top:8px;">طلباتي</div>';
+            c += '</div>';
+
+            // خدمة أماناتي
+            c += '<div onclick="navTo(\'escrow\')" style="cursor:pointer; text-align:center; background:#fce4ec; padding:15px; border-radius:15px; border:1px solid #f8bbd0;">';
+            c += '<i class="fa-solid fa-lock" style="font-size:28px; color:#c2185b;"></i>';
+            c += '<div style="font-size:12px; font-weight:bold; margin-top:8px;">أماناتي</div>';
+            c += '</div>';
+
+            // خدمة السائق (تظهر فقط إذا كان المستخدم سائقاً)
+            if (userProfile.role === 'provider' || (userProfile && userProfile.is_driver)) {
+                c += '<div onclick="navTo(\'driver\')" style="cursor:pointer; text-align:center; background:#f9fbe7; padding:15px; border-radius:15px; border:1px solid #e6ee9c;">';
+                c += '<i class="fa-solid fa-car" style="font-size:28px; color:#827717;"></i>';
+                c += '<div style="font-size:12px; font-weight:bold; margin-top:8px;">السائق</div>';
+                c += '</div>';
             }
+
+            // خدمة الإدارة (تظهر فقط للمدير)
+            if (userProfile.role === 'admin') {
+                c += '<div onclick="navTo(\'admin\')" style="cursor:pointer; text-align:center; background:#e0f2f1; padding:15px; border-radius:15px; border:1px solid #b2dfdb;">';
+                c += '<i class="fa-solid fa-shield-halved" style="font-size:28px; color:#00695c;"></i>';
+                c += '<div style="font-size:12px; font-weight:bold; margin-top:8px;">الإدارة</div>';
+                c += '</div>';
+            }
+
+            c += '</div></div>';
+
             document.getElementById('page-home').innerHTML = c;
+
+            // تشغيل الإعلانات
             if (adsList.length > 0) { setupProAdsControls(); showProAdSlide(0); }
         });
     });
@@ -5748,18 +5818,42 @@ async function renderDailyReward() {
 
 // دالة استلام المكافأة
 async function claimDailyReward() {
+    // إظهار التحميل وتعطيل الزر لمنع الضغط المتكرر
     Swal.fire({ title: 'جاري الاستلام...', allowOutsideClick: false, didOpen: function() { Swal.showLoading(); } });
-
+    
     var res = await _supabase.rpc('claim_daily_reward');
 
     if (res.error) {
-        Swal.fire('خطأ', res.error.message, 'error');
+        Swal.fire('تنبيه', res.error.message, 'warning');
     } else {
         Swal.fire({
-            title: res.data.success ? 'تم' : 'تنبيه',
+            title: 'تم',
             text: res.data.message,
-            icon: res.data.success ? 'success' : 'warning'
+            icon: 'success'
         });
-        renderDailyReward(); // تحديث الصفحة
     }
+    // تحديث الصفحة في كل الأحوال
+    renderDailyReward();
+}
+
+// دالة إظهار الرصيد في الهيدر لمدة 5 ثوانٍ
+async function showHeaderBalance() {
+    var display = document.getElementById('header-balance-display');
+    var eyeIcon = document.getElementById('header-eye-icon');
+    if (!display) return;
+
+    // جلب الرصيد من قاعدة البيانات
+    var wRes = await _supabase.from('wallets').select('balance, pending_balance').eq('user_id', currentUser.id).maybeSingle();
+    var bal = wRes.data ? Number(wRes.data.balance).toFixed(2) : '0.00';
+    var pend = wRes.data ? Number(wRes.data.pending_balance || 0).toFixed(2) : '0.00';
+
+    // عرض الرصيد (المتاح + المعلق)
+    display.innerText = bal + ' | ' + pend + ' د.ل';
+    if (eyeIcon) eyeIcon.style.display = 'none'; // إخفاء العين
+
+    // إعادة النجوم بعد 5 ثوانٍ
+    setTimeout(function() {
+        display.innerText = '****';
+        if (eyeIcon) eyeIcon.style.display = 'inline-block'; // إظهار العين
+    }, 5000);
 }
