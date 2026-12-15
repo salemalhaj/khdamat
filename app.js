@@ -722,11 +722,20 @@ function showProfile() {
             '<p><i class="fa-solid fa-id-badge" style="color:var(--primary);"></i> <b>' + t('role') + ':</b> ' + t('role_' + userProfile.role) + '</p>' +
             '<p><i class="fa-solid fa-wallet" style="color:var(--accent);"></i> <b>' + t('balance_title') + ':</b> <b style="color:var(--accent);">' + bal + ' ' + t('currency') + '</b></p>' +
             '<p><i class="fa-regular fa-calendar" style="color:var(--primary);"></i> <b>' + t('date_joined') + ':</b> ' + created + '</p>' +
-            '</div></div>';
-        Swal.fire({ title: t('profile'), html: html, confirmButtonText: t('close') });
+            '</div>' +
+            // ✅ زر تسجيل الخروج
+            '<button class="btn btn-danger" onclick="doLogout()" style="margin-top: 15px;"><i class="fa-solid fa-power-off"></i> تسجيل الخروج</button>' +
+            '</div>';
+        
+        Swal.fire({ 
+            title: t('profile'), 
+            html: html, 
+            showConfirmButton: false, // نخفي زر التأكيد الافتراضي لأننا أضفنا زر الخروج
+            showCancelButton: true, 
+            cancelButtonText: t('close')
+        });
     });
 }
-
 
 // ============================================================
 // app.js — الجزء 5 من 8: الاستعادة + التنقل
@@ -5847,8 +5856,13 @@ async function showHeaderBalance() {
     var bal = wRes.data ? Number(wRes.data.balance).toFixed(2) : '0.00';
     var pend = wRes.data ? Number(wRes.data.pending_balance || 0).toFixed(2) : '0.00';
 
-    // عرض الرصيد (المتاح + المعلق)
-    display.innerText = bal + ' | ' + pend + ' د.ل';
+    // ✅ عرض الرصيد مع الكلمات التوضيحية فوق كل رقم
+    display.innerHTML = 
+        '<div style="font-size:9px; opacity:0.85;">رصيد المحفظة</div>' +
+        '<div style="font-size:13px; font-weight:bold;">' + bal + ' د.ل</div>' +
+        '<div style="font-size:9px; opacity:0.85; margin-top:3px;">المبلغ المعلق</div>' +
+        '<div style="font-size:13px; font-weight:bold;">' + pend + ' د.ل</div>';
+
     if (eyeIcon) eyeIcon.style.display = 'none'; // إخفاء العين
 
     // إعادة النجوم بعد 5 ثوانٍ
