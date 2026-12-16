@@ -5856,12 +5856,19 @@ async function showHeaderBalance() {
     var bal = wRes.data ? Number(wRes.data.balance).toFixed(2) : '0.00';
     var pend = wRes.data ? Number(wRes.data.pending_balance || 0).toFixed(2) : '0.00';
 
-    // ✅ عرض الرصيد والمبلغ المعلق في سطر واحد مع مسافة فاصلة
+    // ✅ عرض الكلمات فوق الأرقام (الأرقام بجانب بعضها)
     display.innerHTML = 
-        '<span style="font-size:11px; color:#fff;">متاح: <b>' + bal + '</b></span>' +
-        '<span style="margin:0 5px; opacity:0.5; color:#fff;">|</span>' +
-        '<span style="font-size:11px; color:#fff;">معلق: <b>' + pend + '</b></span>' +
-        '<span style="font-size:10px; color:#fff;"> د.ل</span>';
+        '<div style="display:flex; align-items:center; gap:8px;">' +
+            '<div style="text-align:center;">' +
+                '<div style="font-size:8px; opacity:0.8; color:#fff; line-height:1;">رصيد محفظتك</div>' +
+                '<div style="font-size:12px; font-weight:bold; color:#fff; line-height:1.2;">' + bal + '</div>' +
+            '</div>' +
+            '<div style="width:1px; height:20px; background:rgba(255,255,255,0.4);"></div>' +
+            '<div style="text-align:center;">' +
+                '<div style="font-size:8px; opacity:0.8; color:#fff; line-height:1;">المبلغ المعلق</div>' +
+                '<div style="font-size:12px; font-weight:bold; color:#fff; line-height:1.2;">' + pend + '</div>' +
+            '</div>' +
+        '</div>';
 
     if (eyeIcon) eyeIcon.style.display = 'none'; // إخفاء العين
 
