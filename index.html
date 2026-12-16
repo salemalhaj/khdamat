@@ -113,13 +113,10 @@
                     <span id="notif-badge" class="hidden" style="position:absolute; top:-5px; right:-5px; background:red; color:white; border-radius:50%; font-size:12px; padding:2px 6px; font-weight:bold;">0</span>
                 </button>
                 
-                <!-- 4. الرسائل -->
-                <button class="theme-toggle" onclick="navTo('messages')"><i class="fa-solid fa-comments"></i></button>
-                
-                <!-- 5. اللغة -->
+                <!-- 4. اللغة -->
                 <button class="theme-toggle" id="btn-lang-main"><i class="fa-solid fa-language"></i></button>
                 
-                <!-- 6. الوضع الليلي -->
+                <!-- 5. الوضع الليلي -->
                 <button class="theme-toggle" id="btn-theme-main"><i class="fa-solid fa-moon"></i></button>
             </div>
         </div>
@@ -142,7 +139,7 @@
             <div id="page-my-purchases" class="page hidden"></div>
         </div>
         
-        <div class="bottom-nav">
+        <div class="bottom-nav" style="display:flex; justify-content:space-evenly; align-items:center;">
             <!-- 1. الرئيسية -->
             <div class="nav-item active" id="nav-home" onclick="navTo('home')"><i class="fa-solid fa-house"></i><span data-i18n="nav_home">الرئيسية</span></div>
             <!-- 2. المحفظة -->
@@ -151,10 +148,10 @@
             <div class="nav-item" id="nav-cart" onclick="navTo('cart')" style="position:relative;"><i class="fa-solid fa-cart-shopping"></i><span data-i18n="nav_cart">السلة</span><span id="cart-badge" class="hidden" style="position:absolute; top:-4px; right:0; background:var(--accent); color:white; font-size:10px; padding:2px 6px; border-radius:10px; font-weight:bold;">0</span></div>
             <!-- 4. مشترياتي -->
             <div class="nav-item" id="nav-my-purchases" onclick="navTo('my-purchases')"><i class="fa-solid fa-receipt"></i><span data-i18n="nav_purchases">مشترياتي</span></div>
-            <!-- 5. الملف الشخصي -->
+            <!-- 5. الرسائل (بين مشترياتي وحسابي) -->
+            <div class="nav-item" id="nav-messages" onclick="navTo('messages')"><i class="fa-solid fa-comments"></i><span data-i18n="nav_messages">الرسائل</span></div>
+            <!-- 6. الملف الشخصي -->
             <div class="nav-item" id="nav-profile" onclick="showProfile()"><i class="fa-solid fa-user"></i><span>حسابي</span></div>
-            <!-- الإدارة (تظهر فقط للمدير) -->
-            <div class="nav-item hidden" id="nav-admin" onclick="navTo('admin')"><i class="fa-solid fa-shield-halved"></i><span data-i18n="nav_admin">الإدارة</span></div>
         </div>
     </div>
 

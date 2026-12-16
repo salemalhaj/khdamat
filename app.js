@@ -5789,8 +5789,8 @@ async function renderDailyReward() {
     var streak = res.data ? res.data.current_streak : 0;
     var lastDate = res.data ? res.data.last_claim_date : null;
     
-    // التحقق إذا كان قد استلم اليوم (بمقارنة التاريخ)
-    var today = new Date().toISOString().split('T')[0];
+    // ✅ التحقق إذا كان قد استلم اليوم (باستخدام التوقيت المحلي لليبيا)
+    var today = new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Tripoli' });
     var isClaimedToday = (lastDate === today);
 
     var c = '<h2 style="color:var(--primary); margin-bottom:15px;"><i class="fa-solid fa-gift"></i> المكافأة اليومية</h2>';
@@ -5856,12 +5856,12 @@ async function showHeaderBalance() {
     var bal = wRes.data ? Number(wRes.data.balance).toFixed(2) : '0.00';
     var pend = wRes.data ? Number(wRes.data.pending_balance || 0).toFixed(2) : '0.00';
 
-    // ✅ عرض الرصيد مع الكلمات التوضيحية فوق كل رقم
+    // ✅ عرض الرصيد والمبلغ المعلق في سطر واحد مع مسافة فاصلة
     display.innerHTML = 
-        '<div style="font-size:9px; opacity:0.85;">رصيد المحفظة</div>' +
-        '<div style="font-size:13px; font-weight:bold;">' + bal + ' د.ل</div>' +
-        '<div style="font-size:9px; opacity:0.85; margin-top:3px;">المبلغ المعلق</div>' +
-        '<div style="font-size:13px; font-weight:bold;">' + pend + ' د.ل</div>';
+        '<span style="font-size:11px; color:#fff;">متاح: <b>' + bal + '</b></span>' +
+        '<span style="margin:0 5px; opacity:0.5; color:#fff;">|</span>' +
+        '<span style="font-size:11px; color:#fff;">معلق: <b>' + pend + '</b></span>' +
+        '<span style="font-size:10px; color:#fff;"> د.ل</span>';
 
     if (eyeIcon) eyeIcon.style.display = 'none'; // إخفاء العين
 
