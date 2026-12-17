@@ -94,27 +94,29 @@
     </div>
 
     <div id="main-app" class="hidden">
-        <div class="header" style="display:flex; justify-content:space-between; align-items:center; padding:15px 20px;">
+        <!-- ✅ الهيدر: توزيع العناصر بالتساوي باستخدام space-evenly -->
+        <div class="header" style="display:flex; justify-content:space-evenly; align-items:center; padding:15px 20px;">
             
-            <!-- ✅ القسم الأيمن: الشعار + الرصيد (يتمدد) -->
-            <div style="display:flex; align-items:center; gap:8px; flex:1;">
-                <img src="logo.png" alt="Logo" class="logo-header" onerror="this.style.display='none'">
-                
-                <div style="display:flex; align-items:center; background:rgba(255,255,255,0.15); padding:4px 8px; border-radius:20px; border:1px solid rgba(255,255,255,0.3); transition: all 0.3s ease;">
-                    <span id="header-balance-display" style="color:white; font-weight:bold; font-size:14px;">****</span>
-                    <i class="fa-solid fa-eye" onclick="showHeaderBalance()" id="header-eye-icon" style="color:white; margin-right:8px; cursor:pointer; font-size:14px;"></i>
-                </div>
+            <!-- الشعار -->
+            <img src="logo.png" alt="Logo" class="logo-header" onerror="this.style.display='none'">
+            
+            <!-- الرصيد المصغر -->
+            <div style="display:flex; align-items:center; background:rgba(255,255,255,0.15); padding:4px 8px; border-radius:20px; border:1px solid rgba(255,255,255,0.3); transition: all 0.3s ease;">
+                <span id="header-balance-display" style="color:white; font-weight:bold; font-size:14px;">****</span>
+                <i class="fa-solid fa-eye" onclick="showHeaderBalance()" id="header-eye-icon" style="color:white; margin-right:8px; cursor:pointer; font-size:14px;"></i>
             </div>
             
-            <!-- ✅ القسم الأيسر: الأزرار (ثابتة، تزاح عند الضغط) -->
-            <div style="display:flex; gap:8px; align-items:center; flex-shrink:0;">
-                <button class="theme-toggle" id="btn-notifications" style="position:relative;">
-                    <i class="fa-solid fa-bell"></i>
-                    <span id="notif-badge" class="hidden" style="position:absolute; top:-5px; right:-5px; background:red; color:white; border-radius:50%; font-size:12px; padding:2px 6px; font-weight:bold;">0</span>
-                </button>
-                <button class="theme-toggle" id="btn-lang-main"><i class="fa-solid fa-language"></i></button>
-                <button class="theme-toggle" id="btn-theme-main"><i class="fa-solid fa-moon"></i></button>
-            </div>
+            <!-- الإشعارات -->
+            <button class="theme-toggle" id="btn-notifications" style="position:relative;">
+                <i class="fa-solid fa-bell"></i>
+                <span id="notif-badge" class="hidden" style="position:absolute; top:-5px; right:-5px; background:red; color:white; border-radius:50%; font-size:12px; padding:2px 6px; font-weight:bold;">0</span>
+            </button>
+            
+            <!-- اللغة -->
+            <button class="theme-toggle" id="btn-lang-main"><i class="fa-solid fa-language"></i></button>
+            
+            <!-- الوضع الليلي -->
+            <button class="theme-toggle" id="btn-theme-main"><i class="fa-solid fa-moon"></i></button>
         </div>
         
         <div class="container">
