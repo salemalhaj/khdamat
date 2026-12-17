@@ -1022,7 +1022,7 @@ function renderHome() {
             c += '<div style="font-size:12px; font-weight:bold; margin-top:8px;">مكافأة يومية</div>';
             c += '</div>';
 
-            // خدمة طلباتي (التي نقلناها من الشريط السفلي)
+            // خدمة طلباتي
             c += '<div onclick="navTo(\'orders\')" style="cursor:pointer; text-align:center; background:#e3f2fd; padding:15px; border-radius:15px; border:1px solid #90caf9;">';
             c += '<i class="fa-solid fa-clipboard-list" style="font-size:28px; color:#1976d2;"></i>';
             c += '<div style="font-size:12px; font-weight:bold; margin-top:8px;">طلباتي</div>';
@@ -1050,11 +1050,16 @@ function renderHome() {
                 c += '</div>';
             }
 
+            // ✅ خدمة الدعم الفني (جديدة)
+            c += '<div onclick="openSupportChat()" style="cursor:pointer; text-align:center; background:#e0f7fa; padding:15px; border-radius:15px; border:1px solid #b2ebf2;">';
+            c += '<i class="fa-solid fa-headset" style="font-size:28px; color:#00838f;"></i>';
+            c += '<div style="font-size:12px; font-weight:bold; margin-top:8px;">الدعم الفني</div>';
+            c += '</div>';
+
             c += '</div></div>';
 
             document.getElementById('page-home').innerHTML = c;
 
-            // تشغيل الإعلانات
             if (adsList.length > 0) { setupProAdsControls(); showProAdSlide(0); }
         });
     });
@@ -1133,12 +1138,13 @@ function setupProAdsControls() {
 
 // ================= 8. المحفظة (مع التبويبات السفلية) =================
 function renderWallet() {
-    _supabase.from('wallets').select('id, balance').eq('user_id', currentUser.id).maybeSingle().then(function(wRes) {
+    _supabase.from('wallets').select('id, balance, pending_balance').eq('user_id', currentUser.id).maybeSingle().then(function(wRes) {
         if (!wRes.data) {
             document.getElementById('page-wallet').innerHTML = '<div class="card"><p style="text-align:center;">' + t('error') + ' — لا توجد محفظة</p></div>';
             return;
         }
         var bal = Number(wRes.data.balance).toFixed(2);
+        var pend = Number(wRes.data.pending_balance || 0).toFixed(2);
         var walletId = wRes.data.id;
 
         Promise.all([
@@ -1150,7 +1156,15 @@ function renderWallet() {
             var wdRes = results[1];
             var btRes = results[2];
 
-            var balCard = '<div class="card" style="text-align:center; background: linear-gradient(135deg, var(--primary), var(--primary-light)); color: white; margin-bottom:15px;"><p style="font-size:14px; opacity:0.9;">' + t('balance_title') + '</p><div style="font-size:32px; font-weight:bold;">' + bal + ' <span style="font-size:16px;">' + t('currency') + '</span></div></div>';
+            // ✅ بطاقة الرصيد مع النجوم والعين والحركة
+            var balCard = '<div class="card" style="text-align:center; background: linear-gradient(135deg, var(--primary), var(--primary-light)); color: white; margin-bottom:15px;">' +
+                '<p style="font-size:14px; opacity:0.9;">' + t('balance_title') + '</p>' +
+                '<div id="wallet-balance-display" style="font-size:32px; font-weight:bold; display:flex; justify-content:center; align-items:center; gap:10px;">' +
+                    '<span id="wallet-balance-text">****</span>' +
+                    '<i class="fa-solid fa-eye" onclick="showWalletBalance()" id="wallet-eye-icon" style="cursor:pointer; font-size:20px;"></i>' +
+                '</div>' +
+                '<p style="font-size:12px; opacity:0.8; margin-top:5px;">المبلغ المعلق: <span id="wallet-pending-text">****</span></p>' +
+            '</div>';
 
             var tabsHtml = '<div class="card"><div class="tabs">' +
                 '<div class="tab active" onclick="switchTab(this, \'w-card\')">' + t('tab_card') + '</div>' +
@@ -1192,6 +1206,32 @@ function renderWallet() {
     });
 }
 
+// ✅ دالة إظهار الرصيد في المحفظة مع الحركة
+async function showWalletBalance() {
+    var display = document.getElementById('wallet-balance-text');
+    var pendingDisplay = document.getElementById('wallet-pending-text');
+    var eyeIcon = document.getElementById('wallet-eye-icon');
+    if (!display) return;
+
+    var wRes = await _supabase.from('wallets').select('balance, pending_balance').eq('user_id', currentUser.id).maybeSingle();
+    var bal = wRes.data ? Number(wRes.data.balance).toFixed(2) : '0.00';
+    var pend = wRes.data ? Number(wRes.data.pending_balance || 0).toFixed(2) : '0.00';
+
+    // ✅ إضافة كلاس الحركة (من الأعلى للأسفل)
+    display.classList.add('balance-reveal-down');
+    display.innerText = bal + ' د.ل';
+    if (pendingDisplay) pendingDisplay.innerText = pend + ' د.ل';
+    if (eyeIcon) eyeIcon.style.display = 'none';
+
+    // إعادة النجوم بعد 5 ثوانٍ
+    setTimeout(function() {
+        display.classList.remove('balance-reveal-down');
+        display.innerText = '****';
+        if (pendingDisplay) pendingDisplay.innerText = '****';
+        if (eyeIcon) eyeIcon.style.display = 'inline-block';
+    }, 5000);
+}
+
 function switchWalletBottomTab(tab) {
     var tabs = document.querySelectorAll('.wallet-bottom-tab');
     for (var i = 0; i < tabs.length; i++) tabs[i].classList.remove('active');
@@ -1206,7 +1246,6 @@ function switchWalletBottomTab(tab) {
         if (txSec) txSec.classList.remove('hidden');
     }
 }
-
 
 // ============================================================
 // app.js — الجزء 7 من 9: عرض طلبات المحفظة + المعاملات + العمليات
@@ -1547,7 +1586,7 @@ function renderServices() {
 async function renderRecharge() {
     var wRes = await _supabase.from('wallets').select('balance, pending_balance').eq('user_id', currentUser.id).single();
     var available = wRes.data ? Number(wRes.data.balance).toFixed(2) : '0.00';
-    var pending = wRes.data ? Number(wRes.data.pending_balance).toFixed(2) : '0.00';
+    var pending = wRes.data ? Number(wRes.data.pending_balance || 0).toFixed(2) : '0.00';
 
     // جلب الشركات مع صورها
     var compRes = await _supabase.from('recharge_companies').select('*');
@@ -1555,10 +1594,10 @@ async function renderRecharge() {
 
     var c = '<h2 style="color:var(--primary); margin-bottom:15px;"><i class="fa-solid fa-wifi"></i> تعبئة الاشتراكات</h2>';
     
-    // كارت الرصيد
+    // ✅ كارت الرصيد مع النجوم والعين والحركة
     c += '<div class="card" style="text-align:center; background:linear-gradient(135deg, var(--primary), var(--primary-light)); color:white;">';
-    c += '<p style="font-size:13px; margin:0;">الرصيد المتاح: <b>' + available + ' د.ل</b></p>';
-    c += '<p style="font-size:12px; opacity:0.8; margin:5px 0 0 0;">المبلغ المعلق: ' + pending + ' د.ل</p>';
+    c += '<p style="font-size:13px; margin:0;">الرصيد المتاح: <b id="recharge-available-text">****</b> <i class="fa-solid fa-eye" onclick="showRechargeBalance()" id="recharge-eye-icon" style="cursor:pointer; margin-right:5px;"></i></p>';
+    c += '<p style="font-size:12px; opacity:0.8; margin:5px 0 0 0;">المبلغ المعلق: <b id="recharge-pending-text">****</b></p>';
     c += '</div>';
 
     // قسم عرض الشركات (الأيقونات)
@@ -1570,7 +1609,6 @@ async function renderRecharge() {
         companies.forEach(function(comp) {
             var imgUrl = comp.logo_url ? comp.logo_url : 'https://cdn-icons-png.flaticon.com/512/3135/3135715.png'; 
             c += '<div onclick="openCompanyForm(\'' + comp.name + '\')" style="cursor:pointer; text-align:center; background:#f8f9fa; padding:15px; border-radius:10px; border:1px solid #ddd; transition:0.3s; box-shadow:0 2px 4px rgba(0,0,0,0.05);">';
-            // إضافة onerror أيضاً هنا
             c += '<img src="' + imgUrl + '" onerror="this.src=\'https://cdn-icons-png.flaticon.com/512/3135/3135715.png\'" style="width:60px; height:60px; object-fit:contain; margin-bottom:10px; border-radius:10px;">';
             c += '<div style="font-weight:bold; font-size:14px;">' + comp.name + '</div>';
             c += '</div>';
@@ -1589,6 +1627,32 @@ async function renderRecharge() {
     document.getElementById('page-recharge').innerHTML = c;
 
     loadRechargeHistory();
+}
+
+// ✅ دالة إظهار الرصيد في التعبئة مع الحركة
+async function showRechargeBalance() {
+    var availableDisplay = document.getElementById('recharge-available-text');
+    var pendingDisplay = document.getElementById('recharge-pending-text');
+    var eyeIcon = document.getElementById('recharge-eye-icon');
+    if (!availableDisplay) return;
+
+    var wRes = await _supabase.from('wallets').select('balance, pending_balance').eq('user_id', currentUser.id).single();
+    var available = wRes.data ? Number(wRes.data.balance).toFixed(2) : '0.00';
+    var pending = wRes.data ? Number(wRes.data.pending_balance || 0).toFixed(2) : '0.00';
+
+    // ✅ إضافة كلاس الحركة (من الأعلى للأسفل)
+    availableDisplay.classList.add('balance-reveal-down');
+    availableDisplay.innerText = available + ' د.ل';
+    if (pendingDisplay) pendingDisplay.innerText = pending + ' د.ل';
+    if (eyeIcon) eyeIcon.style.display = 'none';
+
+    // إعادة النجوم بعد 5 ثوانٍ
+    setTimeout(function() {
+        availableDisplay.classList.remove('balance-reveal-down');
+        availableDisplay.innerText = '****';
+        if (pendingDisplay) pendingDisplay.innerText = '****';
+        if (eyeIcon) eyeIcon.style.display = 'inline-block';
+    }, 5000);
 }
 
 // ==========================================
@@ -2287,29 +2351,73 @@ function payAndExtendChat(providerId, providerName, price) {
     });
 }
 
-function renderMessages() {
+async function renderMessages() {
     document.getElementById('page-messages').innerHTML = '<div class="card"><p>جاري تحميل المحادثات...</p></div>';
+
+    var c = '<h2 style="color:var(--primary); margin-bottom:15px;">محادثاتي</h2>';
+
+    // ==========================================
+    // 1. محادثات الخدمات (التي كانت موجودة)
+    // ==========================================
     var query;
     if (userProfile.role === 'provider') {
         query = _supabase.from('chat_permissions').select('*, profiles!chat_permissions_client_id_fkey(id, full_name, role)').eq('provider_id', currentUser.id);
     } else {
         query = _supabase.from('chat_permissions').select('*, profiles!chat_permissions_provider_id_fkey(id, full_name, role)').eq('client_id', currentUser.id);
     }
-    query.then(function(res) {
-        var c = '<h2 style="color:var(--primary); margin-bottom:15px;">محادثاتي</h2>';
-        if (res.data && res.data.length > 0) {
-            res.data.forEach(function(item) {
-                var otherUser = item.profiles;
-                if (!otherUser) return;
-                var isExpired = item.expires_at && new Date(item.expires_at) < new Date();
-                var expiryText = isExpired ? '⏰ منتهية' : (item.expires_at ? '⏳ ' + new Date(item.expires_at).toLocaleDateString('ar-EG') : '');
-                c += '<div class="card" style="padding:15px; margin-bottom:10px; display:flex; justify-content:space-between; align-items:center;"><div><strong>' + escHtml(otherUser.full_name) + '</strong><br><small style="color:var(--text-muted);">' + (otherUser.role === 'provider' ? 'مزود خدمة' : 'مستخدم') + '</small>' + (expiryText ? '<br><small style="color:' + (isExpired ? '#e74c3c' : '#27ae60') + '; font-weight:bold;">' + expiryText + '</small>' : '') + '</div><button class="btn btn-primary btn-sm" onclick="openChat(\'' + escJs(otherUser.id) + '\', \'' + escAttr(otherUser.full_name) + '\', null)"><i class="fa-solid fa-comment"></i> محادثة</button></div>';
-            });
-        } else {
-            c += '<div class="card"><p style="text-align:center;">لا توجد محادثات نشطة.</p></div>';
-        }
-        document.getElementById('page-messages').innerHTML = c;
-    });
+    
+    var chatRes = await query;
+    
+    c += '<h4 style="color:var(--primary); margin-bottom:10px;"><i class="fa-solid fa-comments"></i> محادثات الخدمات</h4>';
+    if (chatRes.data && chatRes.data.length > 0) {
+        chatRes.data.forEach(function(item) {
+            var otherUser = item.profiles;
+            if (!otherUser) return;
+            var isExpired = item.expires_at && new Date(item.expires_at) < new Date();
+            var expiryText = isExpired ? 'منتهية' : (item.expires_at ? new Date(item.expires_at).toLocaleDateString('ar-EG') : '');
+            c += '<div class="card" style="padding:15px; margin-bottom:10px; display:flex; justify-content:space-between; align-items:center;">';
+            c += '<div><strong>' + escHtml(otherUser.full_name) + '</strong><br><small style="color:var(--text-muted);">' + (otherUser.role === 'provider' ? 'مزود خدمة' : 'مستخدم') + '</small>';
+            if (expiryText) c += '<br><small style="color:' + (isExpired ? '#e74c3c' : '#27ae60') + '; font-weight:bold;">' + expiryText + '</small>';
+            c += '</div>';
+            c += '<button class="btn btn-primary btn-sm" onclick="openChat(\'' + escJs(otherUser.id) + '\', \'' + escAttr(otherUser.full_name) + '\', null)"><i class="fa-solid fa-comment"></i> محادثة</button>';
+            c += '</div>';
+        });
+    } else {
+        c += '<div class="card"><p style="text-align:center; color:#999;">لا توجد محادثات خدمات نشطة.</p></div>';
+    }
+
+    // ==========================================
+    // 2. رسائل الدعم الفني
+    // ==========================================
+    c += '<h4 style="color:var(--accent); margin-bottom:10px; margin-top:20px;"><i class="fa-solid fa-headset"></i> الدعم الفني</h4>';
+    var supportRes = await _supabase.from('support_messages').select('*').eq('user_id', currentUser.id).order('created_at', { ascending: false }).limit(1);
+    if (supportRes.data && supportRes.data.length > 0) {
+        var lastSupport = supportRes.data[0];
+        c += '<div class="card" style="padding:15px; margin-bottom:10px; display:flex; justify-content:space-between; align-items:center; border-right:4px solid var(--accent);">';
+        c += '<div><strong>الدعم الفني</strong><br><small style="color:var(--text-muted);">آخر رسالة: ' + escHtml(lastSupport.message.substring(0, 30)) + '...</small></div>';
+        c += '<button class="btn btn-accent btn-sm" onclick="openSupportChat()"><i class="fa-solid fa-comment"></i> فتح</button>';
+        c += '</div>';
+    } else {
+        c += '<div class="card"><p style="text-align:center; color:#999;">لا توجد رسائل دعم فني.</p></div>';
+    }
+
+    // ==========================================
+    // 3. رسائل النزاع (سوق الرصيد)
+    // ==========================================
+    c += '<h4 style="color:#e74c3c; margin-bottom:10px; margin-top:20px;"><i class="fa-solid fa-gavel"></i> نزاعات سوق الرصيد</h4>';
+    var disputeRes = await _supabase.from('marketplace_ads').select('*').eq('status', 'disputed').or('user_id.eq.' + currentUser.id + ',buyer_id.eq.' + currentUser.id);
+    if (disputeRes.data && disputeRes.data.length > 0) {
+        disputeRes.data.forEach(function(ad) {
+            c += '<div class="card" style="padding:15px; margin-bottom:10px; display:flex; justify-content:space-between; align-items:center; border-right:4px solid #e74c3c;">';
+            c += '<div><strong>' + escHtml(ad.service_name) + '</strong><br><small style="color:#e74c3c; font-weight:bold;">نزاع مفتوح</small></div>';
+            c += '<button class="btn btn-danger btn-sm" onclick="renderDisputeRoom(\'' + ad.id + '\', false)"><i class="fa-solid fa-gavel"></i> دخول</button>';
+            c += '</div>';
+        });
+    } else {
+        c += '<div class="card"><p style="text-align:center; color:#999;">لا توجد نزاعات نشطة.</p></div>';
+    }
+
+    document.getElementById('page-messages').innerHTML = c;
 }
 
 function renderOrders() {
@@ -3226,7 +3334,6 @@ function renderAdmin() {
             var total = 0;
             if (wsRes.data) for (var i = 0; i < wsRes.data.length; i++) total += Number(wsRes.data[i].balance);
             
-            // حساب المبالغ المحجوزة
             _supabase.from('payment_requests').select('amount').eq('status', 'paid').or('is_released.eq.false,is_released.is.null').then(function(escRes) {
                 var escrowTotal = 0;
                 if (escRes.data) for (var k = 0; k < escRes.data.length; k++) escrowTotal += Number(escRes.data[k].amount);
@@ -3254,7 +3361,9 @@ function renderAdmin() {
                                     c += '<div class="tab" onclick="adminTab(this, \'a-with\')">' + t('withdrawals') + ' (' + (pwRes.data ? pwRes.data.length : 0) + ')</div>';
                                     c += '<div class="tab" onclick="adminTab(this, \'a-trans\')">' + t('transfers') + ' (' + (ptRes.data ? ptRes.data.length : 0) + ')</div>';
                                     c += '<div class="tab" onclick="adminTab(this, \'a-recharge-admin\'); setTimeout(loadAdminRechargePanel, 50);">تعبئة الاشتراكات</div>';
-                                    c += '<div class="tab" onclick="adminTab(this, \'a-drivers\');">🚗 السائقون</div>'; // ✅ التبويب الجديد
+                                    c += '<div class="tab" onclick="adminTab(this, \'a-drivers\');">🚗 السائقون</div>';
+                                    c += '<div class="tab" onclick="adminTab(this, \'a-support\');">الدعم الفني</div>';
+                                    c += '<div class="tab" onclick="adminTab(this, \'a-disputes\');">⚠️ النزاعات</div>'; // ✅ تبويب النزاعات
                                     c += '<div class="tab" onclick="adminTab(this, \'a-offers\')">💸 عروض (' + prCount + ')</div>';
                                     c += '<div class="tab" onclick="adminTab(this, \'a-escrow\')">🔒 المبالغ المحجوزة</div>'; 
                                     c += '<div class="tab" onclick="adminTab(this, \'a-devices\')">📱 الأجهزة</div>';
@@ -3285,9 +3394,11 @@ function renderAdmin() {
                                     
                                     c += '<div id="a-offers" class="hidden"></div>';
                                     c += '<div id="a-recharge-admin" class="admin-tab-content hidden"></div>';
-                                    
-                                    // ✅ حاوية السائقين الجديدة
                                     c += '<div id="a-drivers" class="hidden"><div id="admin-drivers-list">جاري التحميل...</div></div>';
+                                    c += '<div id="a-support" class="hidden"><div id="admin-support-list">جاري التحميل...</div></div>';
+                                    
+                                    // ✅ حاوية النزاعات
+                                    c += '<div id="a-disputes" class="hidden"><div id="admin-disputes-list">جاري التحميل...</div></div>';
                                     
                                     c += '<div id="a-escrow" class="hidden"></div>'; 
                                     c += '<div id="a-devices" class="hidden"></div>';
@@ -3314,8 +3425,8 @@ function adminTab(el, id) {
     for (var i = 0; i < tabs.length; i++) tabs[i].classList.remove('active');
     el.classList.add('active');
     
-    // ✅ أضفنا 'a-drivers' إلى قائمة التبويبات ليتم إخفاؤها
-    var contents = ['a-serv', 'a-with', 'a-trans', 'a-offers', 'a-escrow', 'a-devices', 'a-cards', 'a-users', 'a-ads', 'a-settings', 'a-store', 'a-sessions', 'a-recharge-admin', 'a-drivers'];
+    // ✅ أضفنا 'a-disputes' إلى قائمة التبويبات ليتم إخفاؤها
+    var contents = ['a-serv', 'a-with', 'a-trans', 'a-offers', 'a-escrow', 'a-devices', 'a-cards', 'a-users', 'a-ads', 'a-settings', 'a-store', 'a-sessions', 'a-recharge-admin', 'a-drivers', 'a-support', 'a-disputes'];
     for (var j = 0; j < contents.length; j++) {
         var e = document.getElementById(contents[j]);
         if (e) e.classList.add('hidden');
@@ -3334,9 +3445,11 @@ function adminTab(el, id) {
     if (id === 'a-store') loadAdminStore();
     if (id === 'a-sessions') loadSessions();
     if (id === 'a-recharge-admin') loadAdminRechargePanel();
-    
-    // ✅ استدعاء دالة السائقين عند فتح التبويب
     if (id === 'a-drivers') loadAdminDrivers();
+    if (id === 'a-support') loadAdminSupportChats();
+    
+    // ✅ استدعاء دالة النزاعات عند فتح التبويب
+    if (id === 'a-disputes') loadAdminDisputes();
 }
 
 function loadAdminEscrow() {
@@ -4719,6 +4832,9 @@ async function openDispute(id) {
 
 // دالة عرض غرفة النزاع
 async function renderDisputeRoom(adId, isAdminView) {
+    // ✅ تشخيص: تنبيه لمعرفة قيمة isAdminView
+    alert('isAdminView = ' + isAdminView);
+
     // جلب تفاصيل الصفقة
     var adRes = await _supabase.from('marketplace_ads').select('*').eq('id', adId).single();
     var ad = adRes.data;
@@ -4767,7 +4883,7 @@ async function renderDisputeRoom(adId, isAdminView) {
         c += '</div>';
     }
 
-    // أزرار المدير (تظهر فقط للمدير وإذا كان النزاع قائماً)
+    // ✅ أزرار المدير (تظهر فقط للمدير وإذا كان النزاع قائماً)
     if (isAdminView && ad.status === 'disputed') {
         c += '<div style="padding:10px; background:#fff; border-top:1px solid #ddd; display:flex; gap:5px;">';
         c += '<button class="btn btn-primary btn-sm" onclick="resolveDispute(\'' + adId + '\', \'release_to_seller\')" style="flex:1;">تحرير للبائع</button>';
@@ -5856,25 +5972,260 @@ async function showHeaderBalance() {
     var bal = wRes.data ? Number(wRes.data.balance).toFixed(2) : '0.00';
     var pend = wRes.data ? Number(wRes.data.pending_balance || 0).toFixed(2) : '0.00';
 
-    // ✅ عرض الكلمات فوق الأرقام (الأرقام بجانب بعضها)
+    // ✅ إضافة كلاس الحركة للعنصر (سيتم تعريفه في style.css)
+    display.classList.add('balance-reveal');
+
+    // ✅ عرض الكلمات فوق الأرقام (مع إضافة د.ل)
     display.innerHTML = 
         '<div style="display:flex; align-items:center; gap:8px;">' +
             '<div style="text-align:center;">' +
                 '<div style="font-size:8px; opacity:0.8; color:#fff; line-height:1;">رصيد محفظتك</div>' +
-                '<div style="font-size:12px; font-weight:bold; color:#fff; line-height:1.2;">' + bal + '</div>' +
+                '<div style="font-size:12px; font-weight:bold; color:#fff; line-height:1.2;">' + bal + ' <span style="font-size:9px;">د.ل</span></div>' +
             '</div>' +
             '<div style="width:1px; height:20px; background:rgba(255,255,255,0.4);"></div>' +
             '<div style="text-align:center;">' +
                 '<div style="font-size:8px; opacity:0.8; color:#fff; line-height:1;">المبلغ المعلق</div>' +
-                '<div style="font-size:12px; font-weight:bold; color:#fff; line-height:1.2;">' + pend + '</div>' +
+                '<div style="font-size:12px; font-weight:bold; color:#fff; line-height:1.2;">' + pend + ' <span style="font-size:9px;">د.ل</span></div>' +
             '</div>' +
         '</div>';
 
-    if (eyeIcon) eyeIcon.style.display = 'none'; // إخفاء العين
+    if (eyeIcon) eyeIcon.style.display = 'none';
 
     // إعادة النجوم بعد 5 ثوانٍ
     setTimeout(function() {
+        display.classList.remove('balance-reveal');
         display.innerText = '****';
-        if (eyeIcon) eyeIcon.style.display = 'inline-block'; // إظهار العين
+        if (eyeIcon) eyeIcon.style.display = 'inline-block';
     }, 5000);
+}
+
+// ✅ دالة إظهار الرصيد في التعبئة مع الحركة
+async function showRechargeBalance() {
+    var availableDisplay = document.getElementById('recharge-available-text');
+    var pendingDisplay = document.getElementById('recharge-pending-text');
+    var eyeIcon = document.getElementById('recharge-eye-icon');
+    if (!availableDisplay) return;
+
+    var wRes = await _supabase.from('wallets').select('balance, pending_balance').eq('user_id', currentUser.id).single();
+    var available = wRes.data ? Number(wRes.data.balance).toFixed(2) : '0.00';
+    var pending = wRes.data ? Number(wRes.data.pending_balance || 0).toFixed(2) : '0.00';
+
+    // ✅ إضافة كلاس الحركة (من الأعلى للأسفل)
+    availableDisplay.classList.add('balance-reveal-down');
+    availableDisplay.innerText = available + ' د.ل';
+    if (pendingDisplay) pendingDisplay.innerText = pending + ' د.ل';
+    if (eyeIcon) eyeIcon.style.display = 'none';
+
+    // إعادة النجوم بعد 5 ثوانٍ
+    setTimeout(function() {
+        availableDisplay.classList.remove('balance-reveal-down');
+        availableDisplay.innerText = '****';
+        if (pendingDisplay) pendingDisplay.innerText = '****';
+        if (eyeIcon) eyeIcon.style.display = 'inline-block';
+    }, 5000);
+}
+
+// ==========================================
+// 1. فتح واجهة الدعم الفني (للمستخدم)
+// ==========================================
+function openSupportChat() {
+    // إنشاء واجهة المحادثة (مثل شاشة كاملة)
+    var chatHtml = '<div id="support-chat-overlay" style="position:fixed; top:0; left:0; right:0; bottom:0; background:#fff; z-index:9999; display:flex; flex-direction:column;">';
+    
+    // الهيدر
+    chatHtml += '<div style="background:var(--primary); color:white; padding:15px; display:flex; align-items:center; gap:10px;">';
+    chatHtml += '<button onclick="closeSupportChat()" style="background:transparent; border:none; color:white; font-size:20px;"><i class="fa-solid fa-arrow-right"></i></button>';
+    chatHtml += '<h4 style="margin:0;">الدعم الفني</h4>';
+    chatHtml += '</div>';
+    
+    // منطقة الرسائل
+    chatHtml += '<div id="support-messages" style="flex:1; overflow-y:auto; padding:15px; background:#e5ddd5; display:flex; flex-direction:column;"></div>';
+    
+    // مربع الإدخال
+    chatHtml += '<div style="padding:10px; background:#fff; display:flex; gap:5px; border-top:1px solid #ddd;">';
+    chatHtml += '<input type="text" id="support-input" placeholder="اكتب رسالتك..." style="flex:1; margin:0; border-radius:20px;">';
+    chatHtml += '<button class="btn btn-primary" onclick="sendSupportMessage()" style="width:50px; margin:0; border-radius:50%;"><i class="fa-solid fa-paper-plane"></i></button>';
+    chatHtml += '</div>';
+    
+    chatHtml += '</div>';
+    
+    // إضافة الواجهة إلى الصفحة
+    document.body.insertAdjacentHTML('beforeend', chatHtml);
+    
+    // تحميل الرسائل
+    loadSupportMessages();
+}
+
+function closeSupportChat() {
+    var chat = document.getElementById('support-chat-overlay');
+    if (chat) chat.remove();
+    renderHome(); // تحديث الصفحة الرئيسية
+}
+
+// ==========================================
+// 2. تحميل رسائل الدعم الفني
+// ==========================================
+async function loadSupportMessages() {
+    var box = document.getElementById('support-messages');
+    if (!box) return;
+
+    // جلب رسائل المستخدم الحالي (سواء كان هو المرسل أو المدير)
+    var res = await _supabase.from('support_messages')
+        .select('*')
+        .eq('user_id', currentUser.id)
+        .order('created_at', { ascending: true });
+
+    box.innerHTML = '';
+    
+    if (res.data && res.data.length > 0) {
+        res.data.forEach(function(m) {
+            var isMe = m.sender_role === 'user';
+            var align = isMe ? 'flex-start' : 'flex-end';
+            var bgColor = isMe ? '#dcf8c6' : '#fff';
+            var senderName = isMe ? 'أنت' : 'الدعم الفني';
+            
+            box.innerHTML += '<div style="align-self:' + align + '; max-width:80%; margin-bottom:10px;">';
+            box.innerHTML += '<div style="font-size:11px; color:#666; margin-bottom:3px;">' + senderName + '</div>';
+            box.innerHTML += '<div style="background:' + bgColor + '; padding:8px 12px; border-radius:10px; box-shadow:0 1px 2px rgba(0,0,0,0.1); font-size:14px;">' + escHtml(m.message) + '</div>';
+            box.innerHTML += '</div>';
+        });
+    } else {
+        box.innerHTML = '<p style="text-align:center; color:#999;">لا توجد رسائل سابقة. اكتب رسالتك وسنرد عليك قريباً.</p>';
+    }
+    
+    box.scrollTop = box.scrollHeight;
+}
+
+// ==========================================
+// 3. إرسال رسالة للدعم الفني
+// ==========================================
+async function sendSupportMessage() {
+    var input = document.getElementById('support-input');
+    var msg = input.value.trim();
+    if (!msg) return;
+    
+    input.value = '';
+    
+    // إرسال الرسالة إلى قاعدة البيانات
+    var res = await _supabase.from('support_messages').insert([{
+        user_id: currentUser.id,
+        sender_role: 'user',
+        message: msg
+    }]);
+    
+    if (res.error) {
+        Swal.fire('خطأ', res.error.message, 'error');
+    } else {
+        loadSupportMessages(); // إعادة تحميل الرسائل
+    }
+}
+
+// ==========================================
+// 4. (للمدير) عرض جميع محادثات الدعم الفني
+// ==========================================
+async function loadAdminSupportChats() {
+    var box = document.getElementById('admin-support-list');
+    if (!box) return;
+
+    // جلب جميع الرسائل (مجموعة حسب المستخدم)
+    var res = await _supabase.from('support_messages')
+        .select('*')
+        .order('created_at', { ascending: false });
+
+    if (!res.data || res.data.length === 0) {
+        box.innerHTML = '<p style="text-align:center; color:#999;">لا توجد رسائل دعم فني حالياً.</p>';
+        return;
+    }
+
+    // تجميع الرسائل حسب المستخدم
+    var users = {};
+    res.data.forEach(function(m) {
+        if (!users[m.user_id]) users[m.user_id] = [];
+        users[m.user_id].push(m);
+    });
+
+    var html = '';
+    Object.keys(users).forEach(function(userId) {
+        var messages = users[userId];
+        var lastMsg = messages[0];
+        html += '<div class="card" style="padding:15px; margin-bottom:10px;">';
+        html += '<strong>مستخدم: ' + userId.substring(0, 8) + '...</strong><br>';
+        html += '<span style="font-size:12px;">آخر رسالة: ' + escHtml(lastMsg.message.substring(0, 50)) + '...</span><br>';
+        html += '<button class="btn btn-primary btn-sm" onclick="openAdminSupportChat(\'' + userId + '\')" style="margin-top:10px;">فتح المحادثة</button>';
+        html += '</div>';
+    });
+    
+    box.innerHTML = html;
+}
+
+// ==========================================
+// 5. (للمدير) فتح محادثة مستخدم معين والرد عليها
+// ==========================================
+function openAdminSupportChat(userId) {
+    // إنشاء واجهة المحادثة للمدير
+    var chatHtml = '<div id="support-chat-overlay" style="position:fixed; top:0; left:0; right:0; bottom:0; background:#fff; z-index:9999; display:flex; flex-direction:column;">';
+    
+    chatHtml += '<div style="background:var(--primary); color:white; padding:15px; display:flex; align-items:center; gap:10px;">';
+    chatHtml += '<button onclick="closeSupportChat()" style="background:transparent; border:none; color:white; font-size:20px;"><i class="fa-solid fa-arrow-right"></i></button>';
+    chatHtml += '<h4 style="margin:0;">الدعم الفني - محادثة المستخدم</h4>';
+    chatHtml += '</div>';
+    
+    chatHtml += '<div id="support-messages" style="flex:1; overflow-y:auto; padding:15px; background:#e5ddd5; display:flex; flex-direction:column;"></div>';
+    
+    chatHtml += '<div style="padding:10px; background:#fff; display:flex; gap:5px; border-top:1px solid #ddd;">';
+    chatHtml += '<input type="text" id="support-input" placeholder="اكتب ردك..." style="flex:1; margin:0; border-radius:20px;">';
+    chatHtml += '<button class="btn btn-primary" onclick="sendAdminSupportMessage(\'' + userId + '\')" style="width:50px; margin:0; border-radius:50%;"><i class="fa-solid fa-paper-plane"></i></button>';
+    chatHtml += '</div>';
+    
+    chatHtml += '</div>';
+    
+    document.body.insertAdjacentHTML('beforeend', chatHtml);
+    
+    // تحميل رسائل هذا المستخدم
+    loadAdminSupportMessages(userId);
+}
+
+async function loadAdminSupportMessages(userId) {
+    var box = document.getElementById('support-messages');
+    if (!box) return;
+
+    var res = await _supabase.from('support_messages')
+        .select('*')
+        .eq('user_id', userId)
+        .order('created_at', { ascending: true });
+
+    box.innerHTML = '';
+    res.data.forEach(function(m) {
+        var isAdmin = m.sender_role === 'admin';
+        var align = isAdmin ? 'flex-end' : 'flex-start';
+        var bgColor = isAdmin ? '#dcf8c6' : '#fff';
+        var senderName = isAdmin ? 'أنت (الدعم)' : 'المستخدم';
+        
+        box.innerHTML += '<div style="align-self:' + align + '; max-width:80%; margin-bottom:10px;">';
+        box.innerHTML += '<div style="font-size:11px; color:#666; margin-bottom:3px;">' + senderName + '</div>';
+        box.innerHTML += '<div style="background:' + bgColor + '; padding:8px 12px; border-radius:10px; box-shadow:0 1px 2px rgba(0,0,0,0.1); font-size:14px;">' + escHtml(m.message) + '</div>';
+        box.innerHTML += '</div>';
+    });
+    
+    box.scrollTop = box.scrollHeight;
+}
+
+async function sendAdminSupportMessage(userId) {
+    var input = document.getElementById('support-input');
+    var msg = input.value.trim();
+    if (!msg) return;
+    
+    input.value = '';
+    
+    var res = await _supabase.from('support_messages').insert([{
+        user_id: userId,
+        sender_role: 'admin',
+        message: msg
+    }]);
+    
+    if (res.error) {
+        Swal.fire('خطأ', res.error.message, 'error');
+    } else {
+        loadAdminSupportMessages(userId);
+    }
 }

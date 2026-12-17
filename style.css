@@ -789,3 +789,39 @@ input:focus, select:focus, textarea:focus {
         box-shadow: 0 20px 60px rgba(0,0,0,0.3);
     }
 }
+
+/* ============================================================ */
+/* ✅ حركات الرصيد (Animation)                                   */
+/* ============================================================ */
+
+/* 1. حركة الهيدر (من اليمين إلى اليسار) مع إزاحة الأيقونات */
+@keyframes slideFromRight {
+    from {
+        opacity: 0;
+        transform: translateX(20px);
+    }
+    to {
+        opacity: 1;
+        transform: translateX(0);
+    }
+}
+
+.balance-reveal {
+    animation: slideFromRight 0.4s ease forwards;
+}
+
+/* 2. حركة المحفظة والتعبئة (من الأعلى إلى الأسفل) */
+@keyframes slideFromTop {
+    from {
+        opacity: 0;
+        transform: translateY(-15px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.balance-reveal-down {
+    animation: slideFromTop 0.4s ease forwards;
+}
