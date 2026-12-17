@@ -4832,8 +4832,10 @@ async function openDispute(id) {
 
 // دالة عرض غرفة النزاع
 async function renderDisputeRoom(adId, isAdminView) {
-    // ✅ تشخيص: تنبيه لمعرفة قيمة isAdminView
-    alert('isAdminView = ' + isAdminView);
+    // ✅ التحقق التلقائي: إذا كان المستخدم الحالي مديراً، اجعل isAdminView = true
+    if (userProfile && userProfile.role === 'admin') {
+        isAdminView = true;
+    }
 
     // جلب تفاصيل الصفقة
     var adRes = await _supabase.from('marketplace_ads').select('*').eq('id', adId).single();
@@ -4883,7 +4885,7 @@ async function renderDisputeRoom(adId, isAdminView) {
         c += '</div>';
     }
 
-    // ✅ أزرار المدير (تظهر فقط للمدير وإذا كان النزاع قائماً)
+    // ✅ أزرار المدير (تظهر دائماً للمدير إذا كان النزاع قائماً)
     if (isAdminView && ad.status === 'disputed') {
         c += '<div style="padding:10px; background:#fff; border-top:1px solid #ddd; display:flex; gap:5px;">';
         c += '<button class="btn btn-primary btn-sm" onclick="resolveDispute(\'' + adId + '\', \'release_to_seller\')" style="flex:1;">تحرير للبائع</button>';
