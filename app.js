@@ -6433,14 +6433,31 @@ async function showPaymentDetails(paymentId) {
 
 // تأكيد الدفع (تستدعي دالة قاعدة البيانات)
 async function confirmQrPayment(paymentId) {
-    Swal.fire({ title: 'جاري الدفع...', didOpen: function() { Swal.showLoading(); } });
+    Swal.fire({ title: 'جاري الدفع...', allowOutsideClick: false, didOpen: function() { Swal.showLoading(); } });
 
-    var res = await _supabase.rpc('confirm_qr_payment', { p_payment_id: paymentId });
+    try {
+        // ✅ 1. تحديث client_id في طلب الدفع ليكون المستخدم الحالي (الزبون)
+        var updateRes = await _supabase
+            .from('qr_payments')
+            .update({ client_id: currentUser.id })
+            .eq('id', paymentId)
+            .eq('status', 'pending');
 
-    if (res.error) {
-        Swal.fire('خطأ', res.error.message, 'error');
-    } else {
+        if (updateRes.error) {
+            throw new Error('فشل تحديث بيانات الدفع: ' + updateRes.error.message);
+        }
+
+        // ✅ 2. استدعاء دالة الدفع في قاعدة البيانات
+        var res = await _supabase.rpc('confirm_qr_payment', { p_payment_id: paymentId });
+
+        if (res.error) {
+            throw new Error(res.error.message);
+        }
+
         Swal.fire('تم', 'تم الدفع بنجاح!', 'success');
         navTo('home');
+
+    } catch (err) {
+        Swal.fire('خطأ', err.message, 'error');
     }
 }
