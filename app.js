@@ -6399,17 +6399,20 @@ function closeQrScanner() {
 async function showPaymentDetails(paymentId) {
     Swal.fire({ title: 'جاري التحقق...', didOpen: function() { Swal.showLoading(); } });
 
-    // جلب تفاصيل الدفع من قاعدة البيانات
-    var res = await _supabase.from('qr_payments').select('*, profiles!qr_payments_merchant_id_fkey(full_name)').eq('id', paymentId).single();
+    // 1. جلب تفاصيل الدفع من جدول qr_payments (بدون علاقة)
+    var res = await _supabase.from('qr_payments').select('*').eq('id', paymentId).single();
     
     if (res.error || !res.data) {
         return Swal.fire('خطأ', 'لم يتم العثور على طلب الدفع.', 'error');
     }
 
     var payment = res.data;
-    var merchantName = payment.profiles ? payment.profiles.full_name : 'التاجر';
 
-    // عرض تفاصيل الدفع
+    // 2. جلب اسم التاجر من جدول profiles (بشكل منفصل)
+    var merchantRes = await _supabase.from('profiles').select('full_name').eq('id', payment.merchant_id).maybeSingle();
+    var merchantName = merchantRes.data ? merchantRes.data.full_name : 'التاجر';
+
+    // 3. عرض تفاصيل الدفع
     Swal.fire({
         title: 'تأكيد الدفع',
         html: '<div style="text-align:center;">' +
