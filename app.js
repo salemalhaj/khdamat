@@ -937,15 +937,15 @@ function navTo(page) {
     if (page === 'services') renderServices();
     if (page === 'orders') renderOrders();
     if (page === 'messages') renderMessages();
-    if (page === 'escrow') renderEscrow(); // إضافتك محفوظة
+    if (page === 'escrow') renderEscrow();
     if (page === 'admin') renderAdmin();
     if (page === 'cards') renderCardsPage();
     if (page === 'cart') renderCart();
     if (page === 'my-purchases') renderMyPurchases();
-
-    // ⚠️ تم حذف history.pushState من هنا تماماً لكي لا يدور المستخدم في حلقة مفرغة
+    
+    // ✅ إضافة صفحة الدفع عبر QR
+    if (page === 'qr-pay') renderQrPayPage();
 }
-
 
 // ============================================================
 // app.js — الجزء 6 من 9: الرئيسية + المحفظة
