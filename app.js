@@ -977,7 +977,7 @@ function renderHome() {
                 adsHtml = '<div id="pro-ads-box" style="margin: 0 auto 15px auto; max-width: 100%; user-select: none; -webkit-user-select: none;"><div style="display:flex; gap:5px; margin-bottom:8px; padding:0 5px;">' + bars + '</div><div id="ads-touch-area" style="position:relative; width:100%; border-radius:15px; overflow:hidden; cursor:pointer; touch-action:pan-y; text-align:center;"><img id="current-ad-img" src="' + escHtml(adsList[0].image_url || '') + '" style="width:100%; max-height:190px; object-fit:cover; border-radius:15px; display:block; margin:0 auto; transition:opacity ' + adSpeed + 'ms ease;"></div></div>';
             }
 
-            // 1. الترحيب (فوق الإعلانات)
+            // 1. الترحيب
             var c = '<div style="text-align:center; margin-bottom:15px;">';
             c += '<h2 style="color:var(--primary); font-weight:800; font-size:22px;">' + t('welcome') + escHtml(userProfile.full_name) + '</h2>';
             c += '</div>';
@@ -1034,7 +1034,7 @@ function renderHome() {
             c += '<div style="font-size:12px; font-weight:bold; margin-top:8px;">أماناتي</div>';
             c += '</div>';
 
-            // خدمة السائق (تظهر فقط إذا كان المستخدم سائقاً)
+            // خدمة السائق
             if (userProfile.role === 'provider' || (userProfile && userProfile.is_driver)) {
                 c += '<div onclick="navTo(\'driver\')" style="cursor:pointer; text-align:center; background:#f9fbe7; padding:15px; border-radius:15px; border:1px solid #e6ee9c;">';
                 c += '<i class="fa-solid fa-car" style="font-size:28px; color:#827717;"></i>';
@@ -1042,7 +1042,7 @@ function renderHome() {
                 c += '</div>';
             }
 
-            // خدمة الإدارة (تظهر فقط للمدير)
+            // خدمة الإدارة
             if (userProfile.role === 'admin') {
                 c += '<div onclick="navTo(\'admin\')" style="cursor:pointer; text-align:center; background:#e0f2f1; padding:15px; border-radius:15px; border:1px solid #b2dfdb;">';
                 c += '<i class="fa-solid fa-shield-halved" style="font-size:28px; color:#00695c;"></i>';
@@ -1050,10 +1050,22 @@ function renderHome() {
                 c += '</div>';
             }
 
-            // ✅ خدمة الدعم الفني (جديدة)
+            // ✅ خدمة الدعم الفني
             c += '<div onclick="openSupportChat()" style="cursor:pointer; text-align:center; background:#e0f7fa; padding:15px; border-radius:15px; border:1px solid #b2ebf2;">';
             c += '<i class="fa-solid fa-headset" style="font-size:28px; color:#00838f;"></i>';
             c += '<div style="font-size:12px; font-weight:bold; margin-top:8px;">الدعم الفني</div>';
+            c += '</div>';
+
+            // ✅ خدمة طلب دفع (للتاجر)
+            c += '<div onclick="navTo(\'qr-pay\')" style="cursor:pointer; text-align:center; background:#e8eaf6; padding:15px; border-radius:15px; border:1px solid #c5cae9;">';
+            c += '<i class="fa-solid fa-qrcode" style="font-size:28px; color:#3f51b5;"></i>';
+            c += '<div style="font-size:12px; font-weight:bold; margin-top:8px;">طلب دفع</div>';
+            c += '</div>';
+
+            // ✅ خدمة الدفع (للزبون)
+            c += '<div onclick="openQrScanner()" style="cursor:pointer; text-align:center; background:#fce4ec; padding:15px; border-radius:15px; border:1px solid #f8bbd0;">';
+            c += '<i class="fa-solid fa-camera" style="font-size:28px; color:#c2185b;"></i>';
+            c += '<div style="font-size:12px; font-weight:bold; margin-top:8px;">دفع</div>';
             c += '</div>';
 
             c += '</div></div>';
@@ -6229,5 +6241,203 @@ async function sendAdminSupportMessage(userId) {
         Swal.fire('خطأ', res.error.message, 'error');
     } else {
         loadAdminSupportMessages(userId);
+    }
+}
+
+// ==========================================
+// 1. صفحة الدفع عبر QR (للتاجر)
+// ==========================================
+async function renderQrPayPage() {
+    var container = document.getElementById('page-qr-pay');
+    if (!container) return;
+
+    var c = '<h2 style="color:var(--primary); margin-bottom:15px;"><i class="fa-solid fa-qrcode"></i> طلب دفع</h2>';
+    c += '<div class="card">';
+    c += '<label style="font-weight:bold;">المبلغ المطلوب (د.ل):</label>';
+    c += '<input type="number" id="qr-amount" placeholder="مثلاً: 50" style="margin-bottom:15px;">';
+    c += '<button class="btn btn-primary" onclick="generateQrCode()">إنشاء رمز QR</button>';
+    c += '</div>';
+    
+    // حاوية رمز QR (مخفية في البداية)
+    c += '<div id="qr-code-container" class="hidden" style="text-align:center;">';
+    c += '<div class="card">';
+    c += '<h4>امسح الرمز للدفع</h4>';
+    c += '<canvas id="qr-canvas" style="margin:15px auto;"></canvas>';
+    c += '<div id="qr-timer" style="font-size:24px; font-weight:bold; color:#e74c3c;"></div>';
+    c += '<p id="qr-payment-id" style="font-size:12px; color:#666;"></p>';
+    c += '</div></div>';
+
+    container.innerHTML = c;
+}
+
+// ==========================================
+// 2. توليد رمز QR
+// ==========================================
+async function generateQrCode() {
+    var amount = parseFloat(document.getElementById('qr-amount').value);
+    if (!amount || amount <= 0) return Swal.fire('تنبيه', 'أدخل مبلغاً صحيحاً', 'warning');
+
+    Swal.fire({ title: 'جاري إنشاء الرمز...', didOpen: function() { Swal.showLoading(); } });
+
+    // إنشاء طلب دفع في قاعدة البيانات
+    var res = await _supabase.from('qr_payments').insert([{
+        merchant_id: currentUser.id,
+        amount: amount,
+        status: 'pending'
+    }]).select().single();
+
+    if (res.error) return Swal.fire('خطأ', res.error.message, 'error');
+
+    var paymentId = res.data.id;
+    Swal.close();
+
+    // إظهار رمز QR
+    document.getElementById('qr-code-container').classList.remove('hidden');
+    document.getElementById('qr-payment-id').innerText = 'رقم المعاملة: ' + paymentId;
+
+    // توليد رمز QR يحتوي على معرف المعاملة
+    var qrData = JSON.stringify({ payment_id: paymentId, amount: amount });
+    QRCode.toCanvas(document.getElementById('qr-canvas'), qrData, { width: 200 });
+
+    // بدء المؤقت التنازلي (3 دقائق)
+    startQrTimer(paymentId);
+}
+
+// ==========================================
+// 3. مؤقت QR التنازلي
+// ==========================================
+function startQrTimer(paymentId) {
+    var timeLeft = 180; // 3 دقائق بالثواني
+    var timerEl = document.getElementById('qr-timer');
+
+    var interval = setInterval(function() {
+        var mins = Math.floor(timeLeft / 60);
+        var secs = timeLeft % 60;
+        timerEl.innerText = mins + ':' + (secs < 10 ? '0' : '') + secs;
+
+        if (timeLeft <= 0) {
+            clearInterval(interval);
+            timerEl.innerText = 'انتهت الصلاحية';
+            // تحديث حالة الطلب إلى منتهي
+            _supabase.from('qr_payments').update({ status: 'expired' }).eq('id', paymentId);
+        }
+        timeLeft--;
+    }, 1000);
+}
+
+// ==========================================
+// 4. مسح رمز QR (للزبون)
+// ==========================================
+function scanQrCode() {
+    // فتح الكاميرا باستخدام html5-qrcode (سيتم إضافته لاحقاً)
+    // هذا مجرد مثال، سنستخدم مكتبة html5-qrcode
+    Swal.fire('تنبيه', 'ميزة المسح ستكون متاحة قريباً.', 'info');
+}
+
+// ==========================================
+// 5. تأكيد الدفع (للزبون)
+// ==========================================
+async function confirmQrPayment(paymentId) {
+    Swal.fire({ title: 'جاري الدفع...', didOpen: function() { Swal.showLoading(); } });
+
+    var res = await _supabase.rpc('confirm_qr_payment', { p_payment_id: paymentId });
+
+    if (res.error) {
+        Swal.fire('خطأ', res.error.message, 'error');
+    } else {
+        Swal.fire('تم', 'تم الدفع بنجاح!', 'success');
+        navTo('home');
+    }
+}
+
+// ==========================================
+// فتح الكاميرا لمسح رمز QR (للزبون)
+// ==========================================
+function openQrScanner() {
+    // إنشاء واجهة المسح
+    var scannerHtml = '<div id="qr-scanner-overlay" style="position:fixed; top:0; left:0; right:0; bottom:0; background:#000; z-index:9999; display:flex; flex-direction:column;">';
+    scannerHtml += '<div style="background:var(--primary); color:white; padding:15px; display:flex; align-items:center; gap:10px;">';
+    scannerHtml += '<button onclick="closeQrScanner()" style="background:transparent; border:none; color:white; font-size:20px;"><i class="fa-solid fa-arrow-right"></i></button>';
+    scannerHtml += '<h4 style="margin:0;">امسح رمز QR للدفع</h4>';
+    scannerHtml += '</div>';
+    scannerHtml += '<div id="qr-reader" style="flex:1; background:#000;"></div>';
+    scannerHtml += '</div>';
+    
+    document.body.insertAdjacentHTML('beforeend', scannerHtml);
+    
+    // بدء المسح
+    var html5QrcodeScanner = new Html5QrcodeScanner(
+        "qr-reader", { fps: 10, qrbox: 250 }, false
+    );
+    
+    html5QrcodeScanner.render(function(decodedText, decodedResult) {
+        // عند المسح بنجاح، نغلق الكاميرا ونعالج البيانات
+        html5QrcodeScanner.clear();
+        document.getElementById('qr-scanner-overlay').remove();
+        
+        try {
+            var data = JSON.parse(decodedText);
+            if (data.payment_id) {
+                // عرض تفاصيل الدفع للزبون
+                showPaymentDetails(data.payment_id);
+            } else {
+                Swal.fire('خطأ', 'رمز QR غير صالح.', 'error');
+            }
+        } catch (e) {
+            Swal.fire('خطأ', 'رمز QR غير صالح.', 'error');
+        }
+    });
+}
+
+// إغلاق الكاميرا
+function closeQrScanner() {
+    var scanner = document.getElementById('qr-scanner-overlay');
+    if (scanner) scanner.remove();
+}
+
+// عرض تفاصيل الدفع بعد المسح
+async function showPaymentDetails(paymentId) {
+    Swal.fire({ title: 'جاري التحقق...', didOpen: function() { Swal.showLoading(); } });
+
+    // جلب تفاصيل الدفع من قاعدة البيانات
+    var res = await _supabase.from('qr_payments').select('*, profiles!qr_payments_merchant_id_fkey(full_name)').eq('id', paymentId).single();
+    
+    if (res.error || !res.data) {
+        return Swal.fire('خطأ', 'لم يتم العثور على طلب الدفع.', 'error');
+    }
+
+    var payment = res.data;
+    var merchantName = payment.profiles ? payment.profiles.full_name : 'التاجر';
+
+    // عرض تفاصيل الدفع
+    Swal.fire({
+        title: 'تأكيد الدفع',
+        html: '<div style="text-align:center;">' +
+            '<p>التاجر: <b>' + escHtml(merchantName) + '</b></p>' +
+            '<p>المبلغ: <b style="font-size:24px; color:var(--accent);">' + payment.amount + ' د.ل</b></p>' +
+            '<p style="font-size:12px; color:#666;">رقم المعاملة: ' + payment.id.substring(0, 8) + '...</p>' +
+            '</div>',
+        icon: 'question',
+        showCancelButton: true,
+        confirmButtonText: 'تأكيد الدفع',
+        cancelButtonText: 'إلغاء'
+    }).then(function(result) {
+        if (result.isConfirmed) {
+            confirmQrPayment(payment.id);
+        }
+    });
+}
+
+// تأكيد الدفع (تستدعي دالة قاعدة البيانات)
+async function confirmQrPayment(paymentId) {
+    Swal.fire({ title: 'جاري الدفع...', didOpen: function() { Swal.showLoading(); } });
+
+    var res = await _supabase.rpc('confirm_qr_payment', { p_payment_id: paymentId });
+
+    if (res.error) {
+        Swal.fire('خطأ', res.error.message, 'error');
+    } else {
+        Swal.fire('تم', 'تم الدفع بنجاح!', 'success');
+        navTo('home');
     }
 }
