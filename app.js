@@ -945,6 +945,7 @@ function navTo(page) {
     
     // ✅ إضافة صفحة الدفع عبر QR
     if (page === 'qr-pay') renderQrPayPage();
+    if (page === 'qr-refund') renderQrRefundPage();
 }
 
 // ============================================================
@@ -1060,6 +1061,12 @@ function renderHome() {
             c += '<div onclick="navTo(\'qr-pay\')" style="cursor:pointer; text-align:center; background:#e8eaf6; padding:15px; border-radius:15px; border:1px solid #c5cae9;">';
             c += '<i class="fa-solid fa-qrcode" style="font-size:28px; color:#3f51b5;"></i>';
             c += '<div style="font-size:12px; font-weight:bold; margin-top:8px;">طلب دفع</div>';
+            c += '</div>';
+            
+            // ✅ خدمة الاسترجاع (بجانب خدمة الدفع)
+            c += '<div onclick="navTo(\'qr-refund\')" style="cursor:pointer; text-align:center; background:#f3e5f5; padding:15px; border-radius:15px; border:1px solid #e1bee7;">';
+            c += '<i class="fa-solid fa-rotate-left" style="font-size:28px; color:#7b1fa2;"></i>';
+            c += '<div style="font-size:12px; font-weight:bold; margin-top:8px;">استرجاع</div>';
             c += '</div>';
 
             // ✅ خدمة الدفع (للزبون)
@@ -3375,6 +3382,7 @@ function renderAdmin() {
                                     c += '<div class="tab" onclick="adminTab(this, \'a-recharge-admin\'); setTimeout(loadAdminRechargePanel, 50);">تعبئة الاشتراكات</div>';
                                     c += '<div class="tab" onclick="adminTab(this, \'a-drivers\');">🚗 السائقون</div>';
                                     c += '<div class="tab" onclick="adminTab(this, \'a-support\');">الدعم الفني</div>';
+                                    c += '<div class="tab" onclick="adminTab(this, \'a-qr-payments\');">مدفوعات QR</div>';
                                     c += '<div class="tab" onclick="adminTab(this, \'a-disputes\');">⚠️ النزاعات</div>'; // ✅ تبويب النزاعات
                                     c += '<div class="tab" onclick="adminTab(this, \'a-offers\')">💸 عروض (' + prCount + ')</div>';
                                     c += '<div class="tab" onclick="adminTab(this, \'a-escrow\')">🔒 المبالغ المحجوزة</div>'; 
@@ -3408,6 +3416,7 @@ function renderAdmin() {
                                     c += '<div id="a-recharge-admin" class="admin-tab-content hidden"></div>';
                                     c += '<div id="a-drivers" class="hidden"><div id="admin-drivers-list">جاري التحميل...</div></div>';
                                     c += '<div id="a-support" class="hidden"><div id="admin-support-list">جاري التحميل...</div></div>';
+                                    c += '<div id="a-qr-payments" class="hidden"><div id="admin-qr-payments-list">جاري التحميل...</div></div>';
                                     
                                     // ✅ حاوية النزاعات
                                     c += '<div id="a-disputes" class="hidden"><div id="admin-disputes-list">جاري التحميل...</div></div>';
@@ -3438,7 +3447,7 @@ function adminTab(el, id) {
     el.classList.add('active');
     
     // ✅ أضفنا 'a-disputes' إلى قائمة التبويبات ليتم إخفاؤها
-    var contents = ['a-serv', 'a-with', 'a-trans', 'a-offers', 'a-escrow', 'a-devices', 'a-cards', 'a-users', 'a-ads', 'a-settings', 'a-store', 'a-sessions', 'a-recharge-admin', 'a-drivers', 'a-support', 'a-disputes'];
+    var contents = ['a-serv', 'a-with', 'a-trans', 'a-offers', 'a-escrow', 'a-devices', 'a-cards', 'a-users', 'a-ads', 'a-settings', 'a-store', 'a-sessions', 'a-recharge-admin', 'a-drivers', 'a-support', 'a-qr-payments', 'a-disputes'];
     for (var j = 0; j < contents.length; j++) {
         var e = document.getElementById(contents[j]);
         if (e) e.classList.add('hidden');
@@ -3459,6 +3468,7 @@ function adminTab(el, id) {
     if (id === 'a-recharge-admin') loadAdminRechargePanel();
     if (id === 'a-drivers') loadAdminDrivers();
     if (id === 'a-support') loadAdminSupportChats();
+    if (id === 'a-qr-payments') loadAdminQrPayments();
     
     // ✅ استدعاء دالة النزاعات عند فتح التبويب
     if (id === 'a-disputes') loadAdminDisputes();
@@ -6460,4 +6470,121 @@ async function confirmQrPayment(paymentId) {
     } catch (err) {
         Swal.fire('خطأ', err.message, 'error');
     }
+}
+
+// ==========================================
+// 1. صفحة الاسترجاع (للزبون)
+// ==========================================
+function renderQrRefundPage() {
+    var container = document.getElementById('page-qr-refund');
+    if (!container) return;
+
+    var c = '<h2 style="color:var(--primary); margin-bottom:15px;"><i class="fa-solid fa-rotate-left"></i> استرجاع عملية دفع</h2>';
+    c += '<div class="card">';
+    c += '<label style="font-weight:bold;">رقم المعاملة:</label>';
+    c += '<input type="text" id="refund-payment-id" placeholder="أدخل رقم المعاملة من الإيصال" style="margin-bottom:15px;" dir="ltr">';
+    c += '<button class="btn btn-primary" onclick="searchPaymentForRefund()">بحث</button>';
+    c += '</div>';
+    c += '<div id="refund-details-container" class="hidden"></div>';
+
+    container.innerHTML = c;
+}
+
+// ==========================================
+// 2. البحث عن المعاملة
+// ==========================================
+async function searchPaymentForRefund() {
+    var paymentId = document.getElementById('refund-payment-id').value.trim();
+    if (!paymentId) return Swal.fire('تنبيه', 'أدخل رقم المعاملة', 'warning');
+
+    Swal.fire({ title: 'جاري البحث...', didOpen: function() { Swal.showLoading(); } });
+
+    var res = await _supabase.from('qr_payments').select('*').eq('id', paymentId).eq('status', 'paid').maybeSingle();
+
+    if (res.error || !res.data) {
+        return Swal.fire('خطأ', 'لم يتم العثور على معاملة مدفوعة بهذا الرقم.', 'error');
+    }
+
+    var payment = res.data;
+
+    // جلب اسم التاجر
+    var merchantRes = await _supabase.from('profiles').select('full_name').eq('id', payment.merchant_id).maybeSingle();
+    var merchantName = merchantRes.data ? merchantRes.data.full_name : 'التاجر';
+
+    // عرض تفاصيل المعاملة
+    var c = '<div class="card" style="border-right:4px solid #e74c3c;">';
+    c += '<h4>تفاصيل المعاملة</h4>';
+    c += '<p>التاجر: <b>' + escHtml(merchantName) + '</b></p>';
+    c += '<p>المبلغ: <b style="color:var(--accent); font-size:20px;">' + payment.amount + ' د.ل</b></p>';
+    c += '<p>التاريخ: ' + new Date(payment.paid_at).toLocaleString('ar-EG') + '</p>';
+    c += '<p>رقم المعاملة: <span dir="ltr">' + payment.id + '</span></p>';
+    c += '<button class="btn btn-danger" onclick="confirmRefund(\'' + payment.id + '\')">تأكيد الاسترجاع</button>';
+    c += '</div>';
+
+    document.getElementById('refund-details-container').innerHTML = c;
+    document.getElementById('refund-details-container').classList.remove('hidden');
+}
+
+// ==========================================
+// 3. تأكيد الاسترجاع
+// ==========================================
+async function confirmRefund(paymentId) {
+    var confirm = await Swal.fire({
+        title: 'تأكيد الاسترجاع',
+        text: 'سيتم إرجاع المبلغ كاملاً إلى محفظتك (العمولة لا تُسترد). هل أنت متأكد؟',
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonText: 'نعم، استرجع',
+        cancelButtonText: 'تراجع'
+    });
+    if (!confirm.isConfirmed) return;
+
+    Swal.fire({ title: 'جاري الاسترجاع...', allowOutsideClick: false, didOpen: function() { Swal.showLoading(); } });
+
+    var res = await _supabase.rpc('request_qr_refund', { p_payment_id: paymentId, p_reason: 'طلب الزبون' });
+
+    if (res.error) {
+        Swal.fire('خطأ', res.error.message, 'error');
+    } else {
+        Swal.fire('تم', 'تم الاسترجاع بنجاح!', 'success');
+        renderQrRefundPage(); // تحديث الصفحة
+    }
+}
+
+// ==========================================
+// تحميل مدفوعات QR للوحة الإدارة
+// ==========================================
+async function loadAdminQrPayments() {
+    var box = document.getElementById('admin-qr-payments-list');
+    if (!box) return;
+
+    box.innerHTML = '<p style="text-align:center;"><i class="fa-solid fa-spinner fa-spin"></i> جاري التحميل...</p>';
+
+    var res = await _supabase.from('qr_payments')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(50);
+
+    if (res.error) {
+        box.innerHTML = '<p style="color:red;">حدث خطأ: ' + res.error.message + '</p>';
+        return;
+    }
+
+    if (!res.data || res.data.length === 0) {
+        box.innerHTML = '<p style="text-align:center; color:#999;">لا توجد مدفوعات QR حالياً.</p>';
+        return;
+    }
+
+    var html = '';
+    res.data.forEach(function(p) {
+        var statusText = p.status === 'paid' ? '✅ مدفوع' : (p.status === 'pending' ? '⏳ قيد الانتظار' : (p.status === 'expired' ? '❌ منتهي' : (p.status === 'refunded' ? '↩️ مسترجع' : p.status)));
+        html += '<div class="card" style="padding:15px; margin-bottom:10px;">';
+        html += '<span>المبلغ: <b>' + p.amount + ' د.ل</b></span><br>';
+        html += '<span>الحالة: ' + statusText + '</span><br>';
+        html += '<span>التاريخ: ' + new Date(p.created_at).toLocaleString('ar-EG') + '</span><br>';
+        html += '<span style="font-size:11px; color:#666;" dir="ltr">' + p.id + '</span>';
+        html += '</div>';
+    });
+
+    box.innerHTML = html;
 }
