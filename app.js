@@ -1098,7 +1098,12 @@ function showProAdSlide(index) {
     if (index >= adsList.length) index = 0;
     if (index < 0) index = adsList.length - 1;
     currentAdIndex = index;
-    var imgEl = document.getElementById('current-ad-img');
+    
+    // ✅ البحث عن الصورة الفعلية داخل منطقة الإعلانات (بدلاً من المعرف الثابت)
+    var adsArea = document.getElementById('ads-touch-area');
+    var imgEl = adsArea ? adsArea.querySelector('img') : null;
+    var skeletonEl = adsArea ? adsArea.querySelector('.skeleton-image') : null;
+    
     if (imgEl) {
         imgEl.style.transition = 'opacity ' + adSpeed + 'ms ease';
         imgEl.style.opacity = '0';
@@ -1107,6 +1112,16 @@ function showProAdSlide(index) {
             imgEl.style.opacity = '1';
         }, adSpeed);
     }
+    
+    // (اختياري) إظهار Skeleton أثناء تحميل الصورة الجديدة
+    if (skeletonEl) {
+        skeletonEl.style.display = 'block';
+        imgEl.onload = function() {
+            skeletonEl.style.display = 'none';
+            imgEl.style.display = 'block';
+        };
+    }
+
     for (var i = 0; i < adsList.length; i++) {
         var bar = document.getElementById('ad-bar-' + i);
         if (bar) { if (i < currentAdIndex) bar.style.width = '100%'; else bar.style.width = '0%'; }
@@ -1636,8 +1651,8 @@ async function renderRecharge() {
         companies.forEach(function(comp) {
             var imgUrl = comp.logo_url ? comp.logo_url : 'https://cdn-icons-png.flaticon.com/512/3135/3135715.png'; 
             c += '<div onclick="openCompanyForm(\'' + comp.name + '\')" style="cursor:pointer; text-align:center; background:#f8f9fa; padding:15px; border-radius:10px; border:1px solid #ddd; transition:0.3s; box-shadow:0 2px 4px rgba(0,0,0,0.05);">';
-            // ✅ استخدام Skeleton Loader لشعار الشركة
-            c += renderImageWithSkeleton(imgUrl, '', 'width:60px; height:60px; object-fit:contain; margin-bottom:10px; border-radius:10px;');
+            // ✅ استخدام Skeleton Loader لشعار الشركة مع توسيط
+            c += renderImageWithSkeleton(imgUrl, '', 'width:60px; height:60px; object-fit:contain; margin:0 auto 10px auto; display:block; border-radius:10px;');
             c += '<div style="font-weight:bold; font-size:14px;">' + comp.name + '</div>';
             c += '</div>';
         });
@@ -2159,21 +2174,25 @@ async function deleteCompany(id) {
     Swal.fire({ title: 'جاري الحذف...', allowOutsideClick: false, didOpen: function() { Swal.showLoading(); } });
 
     try {
-        // 1. تنفيذ الحذف في قاعدة البيانات
-        var res = await _supabase.from('recharge_companies').delete().eq('id', id);
+        // 1. تنفيذ الحذف مع إرجاع البيانات المحذوفة (للتحقق)
+        var res = await _supabase.from('recharge_companies').delete().eq('id', id).select();
         
         if (res.error) {
             throw new Error(res.error.message);
         }
 
+        // ✅ التحقق: إذا لم يتم حذف أي صف، فهذا يعني أن الحذف لم يتم (RLS أو السجل غير موجود)
+        if (!res.data || res.data.length === 0) {
+            throw new Error('لم يتم الحذف. إما أن السجل غير موجود، أو أنك لا تملك صلاحية الحذف (RLS).');
+        }
+
         // 2. إظهار رسالة النجاح
         Swal.fire('تم', 'تم حذف الشركة بنجاح', 'success');
 
-        // 3. ✅ الحل العبقري: إعادة تحميل لوحة الإدارة بالكامل بدلاً من تحديث صندوق واحد
+        // 3. إعادة تحميل لوحة الإدارة بالكامل
         if (typeof loadAdminRechargePanel === 'function') {
             loadAdminRechargePanel();
         } else {
-            // إذا لم تكن الدالة موجودة (احتياطاً)، نعيد تحميل القائمة
             if (document.getElementById('admin-companies-list')) {
                 loadAdminCompanies();
             }
