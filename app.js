@@ -2186,10 +2186,19 @@ async function deleteCompany(id) {
 
         Swal.fire('تم', 'تم حذف الشركة بنجاح', 'success');
 
-        // ✅ إعادة تحميل الصفحة بالكامل بعد 1.5 ثانية
-        setTimeout(function() {
-            location.reload();
-        }, 1500);
+        // ✅ الحل الجديد: حذف العنصر من القائمة مباشرة (بدون إعادة تحميل)
+        // نبحث عن العنصر الذي يحتوي على الزر الذي تم الضغط عليه، ونحذفه
+        var deleteButton = document.querySelector('button[onclick="deleteCompany(\'' + id + '\')"]');
+        if (deleteButton) {
+            // العنصر الأب (الذي يحتوي على الشركة) هو div الصف
+            var row = deleteButton.closest('div[style*="border-bottom"]');
+            if (row) {
+                row.remove(); // حذف الصف من القائمة
+            }
+        }
+
+        // (اختياري) إذا أردت تحديث القائمة بالكامل، استدعي loadAdminCompanies
+        // ولكن، بما أننا حذفنا الصف مباشرة، لا نحتاج إلى ذلك.
 
     } catch (err) {
         Swal.fire('فشل الحذف', err.message, 'error');
