@@ -975,7 +975,15 @@ function renderHome() {
                 for (var i = 0; i < adsList.length; i++) {
                     bars += '<div style="flex:1; height:3px; background:rgba(150,150,150,0.3); border-radius:3px; overflow:hidden;"><div id="ad-bar-' + i + '" style="width:0%; height:100%; background:var(--accent); transition:width 0.1s linear;"></div></div>';
                 }
-                adsHtml = '<div id="pro-ads-box" style="margin: 0 auto 15px auto; max-width: 100%; user-select: none; -webkit-user-select: none;"><div style="display:flex; gap:5px; margin-bottom:8px; padding:0 5px;">' + bars + '</div><div id="ads-touch-area" style="position:relative; width:100%; border-radius:15px; overflow:hidden; cursor:pointer; touch-action:pan-y; text-align:center;"><img id="current-ad-img" src="' + escHtml(adsList[0].image_url || '') + '" style="width:100%; max-height:190px; object-fit:cover; border-radius:15px; display:block; margin:0 auto; transition:opacity ' + adSpeed + 'ms ease;"></div></div>';
+                
+                // ✅ استخدام Skeleton Loader لصورة الإعلان
+                var adImageHtml = renderImageWithSkeleton(
+                    adsList[0].image_url || '',
+                    '',
+                    'width:100%; max-height:190px; object-fit:cover; border-radius:15px; display:block; margin:0 auto; transition:opacity ' + adSpeed + 'ms ease;'
+                );
+                
+                adsHtml = '<div id="pro-ads-box" style="margin: 0 auto 15px auto; max-width: 100%; user-select: none; -webkit-user-select: none;"><div style="display:flex; gap:5px; margin-bottom:8px; padding:0 5px;">' + bars + '</div><div id="ads-touch-area" style="position:relative; width:100%; border-radius:15px; overflow:hidden; cursor:pointer; touch-action:pan-y; text-align:center;">' + adImageHtml + '</div></div>';
             }
 
             // 1. الترحيب
@@ -1628,7 +1636,8 @@ async function renderRecharge() {
         companies.forEach(function(comp) {
             var imgUrl = comp.logo_url ? comp.logo_url : 'https://cdn-icons-png.flaticon.com/512/3135/3135715.png'; 
             c += '<div onclick="openCompanyForm(\'' + comp.name + '\')" style="cursor:pointer; text-align:center; background:#f8f9fa; padding:15px; border-radius:10px; border:1px solid #ddd; transition:0.3s; box-shadow:0 2px 4px rgba(0,0,0,0.05);">';
-            c += '<img src="' + imgUrl + '" onerror="this.src=\'https://cdn-icons-png.flaticon.com/512/3135/3135715.png\'" style="width:60px; height:60px; object-fit:contain; margin-bottom:10px; border-radius:10px;">';
+            // ✅ استخدام Skeleton Loader لشعار الشركة
+            c += renderImageWithSkeleton(imgUrl, '', 'width:60px; height:60px; object-fit:contain; margin-bottom:10px; border-radius:10px;');
             c += '<div style="font-weight:bold; font-size:14px;">' + comp.name + '</div>';
             c += '</div>';
         });
@@ -6587,4 +6596,13 @@ async function loadAdminQrPayments() {
     });
 
     box.innerHTML = html;
+}
+
+// ✅ دالة عرض الصورة مع Skeleton Loader
+function renderImageWithSkeleton(src, className, style) {
+    var imgId = 'img-' + Math.random().toString(36).substring(2, 10);
+    var skeletonId = 'skel-' + imgId;
+    var html = '<div id="' + skeletonId + '" class="skeleton-image" style="' + (style || 'width:100%; height:100%;') + '"></div>';
+    html += '<img id="' + imgId + '" src="' + src + '" class="' + (className || '') + '" style="' + (style || 'width:100%; height:100%;') + ' display:none;" onload="document.getElementById(\'' + skeletonId + '\').style.display=\'none\'; this.style.display=\'block\';" onerror="this.src=\'https://cdn-icons-png.flaticon.com/512/3135/3135715.png\'; document.getElementById(\'' + skeletonId + '\').style.display=\'none\'; this.style.display=\'block\';" />';
+    return html;
 }

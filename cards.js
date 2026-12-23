@@ -33,7 +33,7 @@ function renderCardCompanies() {
     if (!res.data || !res.data.length) { document.getElementById('companies-grid').innerHTML = '<p style="text-align:center; grid-column:1/-1;">لا توجد شركات</p>'; return; }
     var html = '';
     res.data.forEach(function(c) {
-      var logo = c.logo_url ? '<img src="' + escHtml(c.logo_url) + '" style="width:60px; height:60px; object-fit:contain; border-radius:12px;">' : '<div style="width:60px; height:60px; background:var(--primary); border-radius:12px; display:flex; align-items:center; justify-content:center; color:white; font-size:24px;"><i class="fa-solid fa-building"></i></div>';
+      var logo = c.logo_url ? renderImageWithSkeleton(c.logo_url, '', 'width:60px; height:60px; object-fit:contain; border-radius:12px;') : '<div style="width:60px; height:60px; background:var(--primary); border-radius:12px; display:flex; align-items:center; justify-content:center; color:white; font-size:24px;"><i class="fa-solid fa-building"></i></div>';
       html += '<button class="card" style="padding:15px; text-align:center; cursor:pointer; border:none; display:flex; flex-direction:column; align-items:center; gap:10px;" onclick="openCompany(' + JSON.stringify(c).replace(/"/g, '&quot;') + ')">' + logo + '<div style="font-weight:bold; color:var(--text);">' + escHtml(c.name) + '</div></button>';
     });
     document.getElementById('companies-grid').innerHTML = html;
@@ -49,7 +49,7 @@ function renderCardProducts() {
     res.data.forEach(function(p) {
       var stockBadge = p.fulfillment_type === 'auto_code' ? (p.stock > 0 ? '<span style="color:#27ae60; font-size:12px;"><i class="fa-solid fa-check-circle"></i> متوفر</span>' : '<span style="color:#e74c3c; font-size:12px;"><i class="fa-solid fa-times-circle"></i> نفد</span>') : '<span style="color:var(--accent); font-size:12px;">تسليم يدوي</span>';
       var canBuy = p.fulfillment_type === 'manual' || p.stock > 0;
-      html += '<div class="card" style="padding:15px; display:flex; justify-content:space-between; align-items:center; ' + (!canBuy ? 'opacity:0.5;' : '') + '"><div style="display:flex; gap:10px; align-items:center;">' + (p.image_url ? '<img src="' + escHtml(p.image_url) + '" style="width:60px; height:40px; object-fit:cover; border-radius:6px;">' : '') + '<div><div style="font-weight:bold; font-size:16px;">' + escHtml(p.name) + '</div><div style="font-size:12px; color:var(--text-muted); margin-top:4px;">القيمة: ' + p.value + ' | السعر: <b style="color:var(--accent);">' + p.price + ' ' + t('currency') + '</b></div><div style="margin-top:6px;">' + stockBadge + '</div></div></div>' + (canBuy ? '<button class="btn btn-primary" style="margin:0; padding:10px 20px;" onclick="openQuantityModal(' + JSON.stringify(p).replace(/"/g, '&quot;') + ')">اختيار</button>' : '<button class="btn" style="margin:0; background:#ccc; color:#666; cursor:not-allowed; padding:10px 20px;" disabled>نفد</button>') + '</div>';
+      html += '<div class="card" style="padding:15px; display:flex; justify-content:space-between; align-items:center; ' + (!canBuy ? 'opacity:0.5;' : '') + '"><div style="display:flex; gap:10px; align-items:center;">' + (p.image_url ? renderImageWithSkeleton(p.image_url, '', 'width:60px; height:40px; object-fit:cover; border-radius:6px;') : '') + '<div><div style="font-weight:bold; font-size:16px;">' + escHtml(p.name) + '</div><div style="font-size:12px; color:var(--text-muted); margin-top:4px;">القيمة: ' + p.value + ' | السعر: <b style="color:var(--accent);">' + p.price + ' ' + t('currency') + '</b></div><div style="margin-top:6px;">' + stockBadge + '</div></div></div>' + (canBuy ? '<button class="btn btn-primary" style="margin:0; padding:10px 20px;" onclick="openQuantityModal(' + JSON.stringify(p).replace(/"/g, '&quot;') + ')">اختيار</button>' : '<button class="btn" style="margin:0; background:#ccc; color:#666; cursor:not-allowed; padding:10px 20px;" disabled>نفد</button>') + '</div>';
     });
     document.getElementById('products-grid').innerHTML = html;
   }).catch(handleError);
@@ -386,15 +386,18 @@ function deleteMainCategory(id) {
 
 function loadAdminStoreCompanies() {
   var box = document.getElementById('st-companies');
+  if (!box) return; // ✅ حماية: إذا لم يوجد العنصر، توقف
+
   box.innerHTML = '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px;"><h4 style="margin:0;">الشركات</h4><button class="btn btn-primary" style="margin:0; padding:8px 15px;" onclick="addCompanyForm()"><i class="fa-solid fa-plus"></i> إضافة شركة</button></div><div id="admin-companies-list"><p>جاري التحميل...</p></div>';
   _supabase.from('companies').select('*, card_categories(name_ar)').order('display_order').then(function(res) {
     var html = '';
     if (res.data && res.data.length > 0) {
       res.data.forEach(function(c) {
-        html += '<div class="card" style="padding:12px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center;"><div style="display:flex; align-items:center; gap:10px;">' + (c.logo_url ? '<img src="' + escHtml(c.logo_url) + '" style="width:40px; height:40px; border-radius:8px; object-fit:cover;">' : '<div style="width:40px; height:40px; background:var(--primary); border-radius:8px; color:white; display:flex; align-items:center; justify-content:center;"><i class="fa-solid fa-building"></i></div>') + '<div><strong>' + escHtml(c.name) + '</strong><br><small style="color:var(--text-muted);">' + (c.card_categories ? escHtml(c.card_categories.name_ar) : 'بدون فئة') + ' | ترتيب: ' + (c.display_order || 0) + '</small></div></div><div style="display:flex; gap:5px;"><button class="btn btn-sm" style="margin:0; background:#f39c12; color:white;" onclick="editCompanyForm(\'' + escJs(c.id) + '\')"><i class="fa-solid fa-pen"></i></button><button class="btn btn-sm" style="margin:0; background:#e74c3c; color:white;" onclick="deleteCompany(\'' + escJs(c.id) + '\')"><i class="fa-solid fa-trash"></i></button></div></div>';
+        html += '<div class="card" style="padding:12px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center;"><div style="display:flex; align-items:center; gap:10px;">' + (c.logo_url ? renderImageWithSkeleton(c.logo_url, '', 'width:40px; height:40px; border-radius:8px; object-fit:cover;') : '<div style="width:40px; height:40px; background:var(--primary); border-radius:8px; color:white; display:flex; align-items:center; justify-content:center;"><i class="fa-solid fa-building"></i></div>') + '<div><strong>' + escHtml(c.name) + '</strong><br><small style="color:var(--text-muted);">' + (c.card_categories ? escHtml(c.card_categories.name_ar) : 'بدون فئة') + ' | ترتيب: ' + (c.display_order || 0) + '</small></div></div><div style="display:flex; gap:5px;"><button class="btn btn-sm" style="margin:0; background:#f39c12; color:white;" onclick="editCompanyForm(\'' + escJs(c.id) + '\')"><i class="fa-solid fa-pen"></i></button><button class="btn btn-sm" style="margin:0; background:#e74c3c; color:white;" onclick="deleteCompany(\'' + escJs(c.id) + '\')"><i class="fa-solid fa-trash"></i></button></div></div>';
       });
     } else { html = '<p style="text-align:center;">لا توجد شركات.</p>'; }
-    document.getElementById('admin-companies-list').innerHTML = html;
+    var list = document.getElementById('admin-companies-list');
+    if (list) list.innerHTML = html; // ✅ حماية
   }).catch(handleError);
 }
 
@@ -435,7 +438,43 @@ function editCompanyForm(id) {
   });
 }
 
-function deleteCompany(id) { Swal.fire({ title: 'حذف الشركة وكل بطاقاتها؟', icon: 'warning', showCancelButton: true, confirmButtonText: 'نعم احذف', cancelButtonText: t('cancel') }).then(function(r) { if (r.isConfirmed) { _supabase.from('companies').delete().eq('id', id).then(function() { Swal.fire(t('success'), 'تم الحذف', 'success'); loadAdminStoreCompanies(); }).catch(handleError); } }); }
+function deleteCompany(id) {
+    Swal.fire({
+        title: 'حذف الشركة وكل بطاقاتها؟',
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonText: 'نعم احذف',
+        cancelButtonText: t('cancel')
+    }).then(function(r) {
+        if (!r.isConfirmed) return;
+
+        Swal.fire({
+            title: 'جاري الحذف...',
+            allowOutsideClick: false,
+            didOpen: function() { Swal.showLoading(); }
+        });
+
+        _supabase.from('companies').delete().eq('id', id).then(function(res) {
+            if (res.error) {
+                Swal.fire('فشل الحذف', res.error.message, 'error');
+                return;
+            }
+
+            Swal.fire(t('success'), 'تم الحذف', 'success');
+
+            // ✅ تحديث القائمة فقط إذا كان العنصر موجوداً
+            if (document.getElementById('admin-companies-list')) {
+                loadAdminStoreCompanies();
+            } else {
+                // إذا لم نكن في تبويب الشركات، لا نفعل شيئاً
+                console.log('تم الحذف، ولكن قائمة الشركات غير معروضة حالياً.');
+            }
+
+        }).catch(function(err) {
+            Swal.fire('فشل الحذف', err.message, 'error');
+        });
+    });
+}
 
 function loadAdminStoreProducts() {
   var box = document.getElementById('st-products');
@@ -444,7 +483,9 @@ function loadAdminStoreProducts() {
     var html = '';
     if (res.data && res.data.length > 0) {
       res.data.forEach(function(p) {
-        html += '<div class="card" style="padding:12px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center;"><div style="display:flex; align-items:center; gap:10px;">' + (p.image_url ? '<img src="' + escHtml(p.image_url) + '" style="width:50px; height:30px; object-fit:cover; border-radius:4px;">' : '') + '<div><strong>' + escHtml(p.name) + '</strong><br><small style="color:var(--text-muted);">' + (p.companies ? escHtml(p.companies.name) : '') + ' - السعر: ' + p.price + ' - مخزون: ' + (p.stock || 0) + '</small></div></div><div style="display:flex; gap:5px;">' +
+        // ✅ استخدام Skeleton Loader لصورة البطاقة في لوحة الإدارة
+        var imgHtml = p.image_url ? renderImageWithSkeleton(p.image_url, '', 'width:50px; height:30px; object-fit:cover; border-radius:4px;') : '';
+        html += '<div class="card" style="padding:12px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center;"><div style="display:flex; align-items:center; gap:10px;">' + imgHtml + '<div><strong>' + escHtml(p.name) + '</strong><br><small style="color:var(--text-muted);">' + (p.companies ? escHtml(p.companies.name) : '') + ' - السعر: ' + p.price + ' - مخزون: ' + (p.stock || 0) + '</small></div></div><div style="display:flex; gap:5px;">' +
         '<button class="btn btn-sm" style="margin:0; background:#3498db; color:white;" onclick="viewProductCodes(\'' + escJs(p.id) + '\', \'' + escJs(p.name) + '\')" title="عرض الأكواد"><i class="fa-solid fa-list"></i></button>' +
         '<button class="btn btn-sm" style="margin:0; background:var(--primary); color:white;" onclick="addCodesForm(\'' + escJs(p.id) + '\')" title="إضافة أكواد"><i class="fa-solid fa-key"></i></button>' +
         '<button class="btn btn-sm" style="margin:0; background:#f39c12; color:white;" onclick="editProductForm(\'' + escJs(p.id) + '\')"><i class="fa-solid fa-pen"></i></button>' +
