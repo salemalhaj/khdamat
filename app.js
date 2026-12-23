@@ -2186,31 +2186,15 @@ async function deleteCompany(id) {
 
         Swal.fire('تم', 'تم حذف الشركة بنجاح', 'success');
 
-        // ✅ الحل الجديد: إعادة بناء لوحة الإدارة بالكامل (باستخدام الدالة التي أرسلتها)
-        // ولكن، بما أننا في تبويب "تعبئة الاشتراكات"، فإن loadAdminRechargePanel
-        // هي المسؤولة عن بناء القائمة. سنستدعيها، ولكن مع ضمان عملها.
+        // ✅ الحل المضمون: إعادة تحميل الصفحة بالكامل (أو إعادة فتح التبويب)
+        // سنقوم بإعادة تحميل لوحة الإدارة بالكامل (التي ستعيد بناء القائمة من الصفر)
+        // إذا لم تنجح، سنعيد تحميل الصفحة نفسها.
         
-        // إذا كانت الدالة موجودة، استدعيها
-        if (typeof loadAdminRechargePanel === 'function') {
-            loadAdminRechargePanel();
-        } else {
-            // إذا لم تكن موجودة، حاول تحديث القائمة مباشرة
-            var list = document.getElementById('admin-companies-list');
-            if (list) {
-                // إعادة جلب الشركات وتحديث القائمة يدوياً
-                _supabase.from('recharge_companies').select('*').order('created_at', { ascending: true }).then(function(compRes) {
-                    if (compRes.data) {
-                        var html = '';
-                        compRes.data.forEach(function(comp) {
-                            html += '<div style="display:flex; align-items:center; justify-content:space-between; border-bottom:1px solid #eee; padding:10px 0;">';
-                            html += '<div style="display:flex; align-items:center; gap:10px;"><strong>' + comp.name + '</strong></div>';
-                            html += '<button class="btn btn-danger btn-sm" onclick="deleteCompany(\'' + comp.id + '\')">حذف</button></div>';
-                        });
-                        list.innerHTML = html;
-                    }
-                });
-            }
-        }
+        // الطريقة 1: إعادة تحميل الصفحة (أضمن حل)
+        setTimeout(function() {
+            location.reload();
+        }, 1500); // ننتظر 1.5 ثانية حتى تظهر رسالة النجاح
+
     } catch (err) {
         Swal.fire('فشل الحذف', err.message, 'error');
     }
