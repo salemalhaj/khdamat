@@ -2174,27 +2174,25 @@ async function deleteCompany(id) {
     Swal.fire({ title: 'جاري الحذف...', allowOutsideClick: false, didOpen: function() { Swal.showLoading(); } });
 
     try {
-        // 1. تنفيذ الحذف مع إرجاع البيانات المحذوفة (للتحقق)
         var res = await _supabase.from('recharge_companies').delete().eq('id', id).select();
         
         if (res.error) {
             throw new Error(res.error.message);
         }
 
-        // ✅ التحقق: إذا لم يتم حذف أي صف، فهذا يعني أن الحذف لم يتم (RLS أو السجل غير موجود)
         if (!res.data || res.data.length === 0) {
             throw new Error('لم يتم الحذف. إما أن السجل غير موجود، أو أنك لا تملك صلاحية الحذف (RLS).');
         }
 
-        // 2. إظهار رسالة النجاح
         Swal.fire('تم', 'تم حذف الشركة بنجاح', 'success');
 
-        // 3. إعادة تحميل لوحة الإدارة بالكامل
-        if (typeof loadAdminRechargePanel === 'function') {
-            loadAdminRechargePanel();
+        // ✅ تحديث القائمة مباشرة: استدعاء loadAdminCompanies (التي تجلب الشركات وتعرضها)
+        if (document.getElementById('admin-companies-list')) {
+            loadAdminCompanies();
         } else {
-            if (document.getElementById('admin-companies-list')) {
-                loadAdminCompanies();
+            // إذا لم يكن العنصر موجوداً، نعيد بناء اللوحة بالكامل
+            if (typeof loadAdminRechargePanel === 'function') {
+                loadAdminRechargePanel();
             }
         }
     } catch (err) {
