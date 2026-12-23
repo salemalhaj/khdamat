@@ -2186,13 +2186,29 @@ async function deleteCompany(id) {
 
         Swal.fire('تم', 'تم حذف الشركة بنجاح', 'success');
 
-        // ✅ تحديث القائمة مباشرة: استدعاء loadAdminCompanies (التي تجلب الشركات وتعرضها)
-        if (document.getElementById('admin-companies-list')) {
-            loadAdminCompanies();
+        // ✅ الحل الجديد: إعادة بناء لوحة الإدارة بالكامل (باستخدام الدالة التي أرسلتها)
+        // ولكن، بما أننا في تبويب "تعبئة الاشتراكات"، فإن loadAdminRechargePanel
+        // هي المسؤولة عن بناء القائمة. سنستدعيها، ولكن مع ضمان عملها.
+        
+        // إذا كانت الدالة موجودة، استدعيها
+        if (typeof loadAdminRechargePanel === 'function') {
+            loadAdminRechargePanel();
         } else {
-            // إذا لم يكن العنصر موجوداً، نعيد بناء اللوحة بالكامل
-            if (typeof loadAdminRechargePanel === 'function') {
-                loadAdminRechargePanel();
+            // إذا لم تكن موجودة، حاول تحديث القائمة مباشرة
+            var list = document.getElementById('admin-companies-list');
+            if (list) {
+                // إعادة جلب الشركات وتحديث القائمة يدوياً
+                _supabase.from('recharge_companies').select('*').order('created_at', { ascending: true }).then(function(compRes) {
+                    if (compRes.data) {
+                        var html = '';
+                        compRes.data.forEach(function(comp) {
+                            html += '<div style="display:flex; align-items:center; justify-content:space-between; border-bottom:1px solid #eee; padding:10px 0;">';
+                            html += '<div style="display:flex; align-items:center; gap:10px;"><strong>' + comp.name + '</strong></div>';
+                            html += '<button class="btn btn-danger btn-sm" onclick="deleteCompany(\'' + comp.id + '\')">حذف</button></div>';
+                        });
+                        list.innerHTML = html;
+                    }
+                });
             }
         }
     } catch (err) {
