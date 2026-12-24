@@ -2110,14 +2110,15 @@ function loadAdminCompanies() {
                 var imgUrl = comp.logo_url ? comp.logo_url : 'https://cdn-icons-png.flaticon.com/512/3135/3135715.png';
                 html += '<div style="display:flex; align-items:center; justify-content:space-between; border-bottom:1px solid #eee; padding:10px 0;">';
                 html += '<div style="display:flex; align-items:center; gap:10px;">';
-                html += '<img src="' + imgUrl + '" onerror="this.src=\'https://cdn-icons-png.flaticon.com/512/3135/3135715.png\'" style="width:40px; height:40px; object-fit:contain; border-radius:5px;">';
+                // ✅ استخدام Skeleton Loader لشعار الشركة
+                html += renderImageWithSkeleton(imgUrl, '', 'width:40px; height:40px; object-fit:contain; border-radius:5px;');
                 html += '<strong>' + comp.name + '</strong>';
                 html += '</div>';
                 
                 html += '<div style="display:flex; gap:5px;">';
                 // زر التعديل
                 html += '<button type="button" class="btn btn-primary btn-sm" style="padding:2px 8px; font-size:12px;" onclick="editCompany(\'' + comp.id + '\', \'' + comp.name + '\', \'' + (comp.logo_url || '') + '\')">تعديل</button>';
-                // زر الحذف (أضفنا type="button" لمنع أي تعارض)
+                // زر الحذف
                 html += '<button type="button" class="btn btn-danger btn-sm" style="padding:2px 8px; font-size:12px;" onclick="deleteCompany(\'' + comp.id + '\')">حذف</button>';
                 html += '</div>';
                 
@@ -2176,15 +2177,17 @@ async function deleteCompany(id) {
     try {
         var res = await _supabase.from('recharge_companies').delete().eq('id', id).select();
         
-        if (res.error) {
-            throw new Error(res.error.message);
-        }
-
-        if (!res.data || res.data.length === 0) {
-            throw new Error('لم يتم الحذف. إما أن السجل غير موجود، أو أنك لا تملك صلاحية الحذف (RLS).');
-        }
+        if (res.error) throw new Error(res.error.message);
+        if (!res.data || res.data.length === 0) throw new Error('لم يتم الحذف. السجل غير موجود أو لا تملك صلاحية الحذف.');
 
         Swal.fire('تم', 'تم حذف الشركة بنجاح', 'success');
+
+        // ✅ تحديث قائمة الشركات في تبويب تعبئة الاشتراكات
+        if (document.getElementById('admin-companies-list')) {
+            loadAdminCompanies();
+        } else if (typeof loadAdminRechargePanel === 'function') {
+            loadAdminRechargePanel();
+        }
 
     } catch (err) {
         Swal.fire('فشل الحذف', err.message, 'error');

@@ -393,7 +393,7 @@ function loadAdminStoreCompanies() {
     var html = '';
     if (res.data && res.data.length > 0) {
       res.data.forEach(function(c) {
-        html += '<div class="card" style="padding:12px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center;"><div style="display:flex; align-items:center; gap:10px;">' + (c.logo_url ? renderImageWithSkeleton(c.logo_url, '', 'width:40px; height:40px; border-radius:8px; object-fit:cover;') : '<div style="width:40px; height:40px; background:var(--primary); border-radius:8px; color:white; display:flex; align-items:center; justify-content:center;"><i class="fa-solid fa-building"></i></div>') + '<div><strong>' + escHtml(c.name) + '</strong><br><small style="color:var(--text-muted);">' + (c.card_categories ? escHtml(c.card_categories.name_ar) : 'بدون فئة') + ' | ترتيب: ' + (c.display_order || 0) + '</small></div></div><div style="display:flex; gap:5px;"><button class="btn btn-sm" style="margin:0; background:#f39c12; color:white;" onclick="editCompanyForm(\'' + escJs(c.id) + '\')"><i class="fa-solid fa-pen"></i></button><button class="btn btn-sm" style="margin:0; background:#e74c3c; color:white;" onclick="deleteCompany(\'' + escJs(c.id) + '\')"><i class="fa-solid fa-trash"></i></button></div></div>';
+        html += '<div class="card" style="padding:12px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center;"><div style="display:flex; align-items:center; gap:10px;">' + (c.logo_url ? renderImageWithSkeleton(c.logo_url, '', 'width:40px; height:40px; border-radius:8px; object-fit:cover;') : '<div style="width:40px; height:40px; background:var(--primary); border-radius:8px; color:white; display:flex; align-items:center; justify-content:center;"><i class="fa-solid fa-building"></i></div>') + '<div><strong>' + escHtml(c.name) + '</strong><br><small style="color:var(--text-muted);">' + (c.card_categories ? escHtml(c.card_categories.name_ar) : 'بدون فئة') + ' | ترتيب: ' + (c.display_order || 0) + '</small></div></div><div style="display:flex; gap:5px;"><button class="btn btn-sm" style="margin:0; background:#f39c12; color:white;" onclick="editCompanyForm(\'' + escJs(c.id) + '\')"><i class="fa-solid fa-pen"></i></button><button class="btn btn-sm" style="margin:0; background:#e74c3c; color:white;" onclick="deleteStoreCompany(\'' + escJs(c.id) + '\')"><i class="fa-solid fa-trash"></i></button></div></div>';
       });
     } else { html = '<p style="text-align:center;">لا توجد شركات.</p>'; }
     var list = document.getElementById('admin-companies-list');
@@ -438,7 +438,7 @@ function editCompanyForm(id) {
   });
 }
 
-function deleteCompany(id) {
+function deleteStoreCompany(id) {
     Swal.fire({
         title: 'حذف الشركة وكل بطاقاتها؟',
         icon: 'warning',
@@ -454,22 +454,22 @@ function deleteCompany(id) {
             didOpen: function() { Swal.showLoading(); }
         });
 
-        _supabase.from('companies').delete().eq('id', id).then(function(res) {
+        _supabase.from('companies').delete().eq('id', id).select().then(function(res) {
             if (res.error) {
                 Swal.fire('فشل الحذف', res.error.message, 'error');
                 return;
             }
 
-            Swal.fire(t('success'), 'تم الحذف', 'success');
-
-            // ✅ تحديث القائمة فقط إذا كان العنصر موجوداً
-            if (document.getElementById('admin-companies-list')) {
-                loadAdminStoreCompanies();
-            } else {
-                // إذا لم نكن في تبويب الشركات، لا نفعل شيئاً
-                console.log('تم الحذف، ولكن قائمة الشركات غير معروضة حالياً.');
+            if (!res.data || res.data.length === 0) {
+                Swal.fire('فشل الحذف', 'لم يتم الحذف (RLS أو السجل غير موجود).', 'error');
+                return;
             }
 
+            Swal.fire(t('success'), 'تم الحذف', 'success');
+
+            if (document.getElementById('admin-companies-list')) {
+                loadAdminStoreCompanies();
+            }
         }).catch(function(err) {
             Swal.fire('فشل الحذف', err.message, 'error');
         });
