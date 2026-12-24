@@ -1453,6 +1453,11 @@ function submitBankTransfer() {
         return Swal.fire(t('alert'), t('fill_fields'), 'warning');
     }
 
+    // ✅ الحد الأدنى للإيداع عبر المصرف (5 د.ل) للمستخدمين والمزودين فقط (وليس المدير)
+    if (userProfile.role !== 'admin' && amount < 5) {
+        return Swal.fire('تنبيه', 'الحد الأدنى للإيداع عبر المصرف هو 5 د.ل', 'warning');
+    }
+
     Swal.fire({ title: t('uploading'), didOpen: function() { Swal.showLoading(); } });
     var fileName = Date.now() + '_' + currentUser.id + '.' + file.name.split('.').pop();
     _supabase.storage.from('receipts').upload(fileName, file).then(function(upRes) {
@@ -1490,11 +1495,27 @@ function requestWithdrawal() {
     if (!amt || !name || !bank || !branch || !acc || !iban) return Swal.fire(t('alert'), t('fill_fields'), 'warning');
     if (amt <= 0) return Swal.fire(t('alert'), 'المبلغ غير صحيح', 'warning');
 
+    // ✅ الحد الأدنى للسحب (5 د.ل) للمستخدمين والمزودين فقط (وليس المدير)
+    if (userProfile.role !== 'admin' && amt < 5) {
+        return Swal.fire('تنبيه', 'الحد الأدنى للسحب هو 5 د.ل', 'warning');
+    }
+
     Swal.fire({ title: t('sending'), didOpen: function() { Swal.showLoading(); } });
     
-    _supabase.from('wallets').select('id, balance').eq('user_id', currentUser.id).maybeSingle().then(function(wr) {
+    _supabase.from('wallets').select('id, balance, bonus_balance').eq('user_id', currentUser.id).maybeSingle().then(function(wr) {
         if (!wr.data) return Swal.fire('خطأ', 'محفظتك غير موجودة', 'error');
+        
         var bal = Number(wr.data.balance);
+        var bonus = Number(wr.data.bonus_balance || 0);
+        var available = bal - bonus; // ✅ الرصيد العادي فقط (بدون المكافأة)
+
+        // ✅ التحقق: هل المبلغ المطلوب ≤ الرصيد العادي؟
+        if (amt > available) {
+            if (userProfile.role !== 'admin') {
+                return Swal.fire('تنبيه', 'المكافأة غير قابلة للسحب. يمكنك سحب ' + available.toFixed(2) + ' د.ل فقط من الرصيد العادي.', 'warning');
+            }
+        }
+
         if (bal < amt) return Swal.fire(t('insufficient_balance'), 'رصيدك غير كافٍ', 'warning');
         
         _supabase.from('wallets').update({ balance: bal - amt }).eq('id', wr.data.id).then(function(upd) {
@@ -1563,6 +1584,11 @@ function executeTransfer() {
     var a = parseFloat(document.getElementById('trans-amt').value);
     
     if (!p || !a) return Swal.fire(t('alert'), t('fill_fields'), 'warning');
+
+    // ✅ 2. التحقق من الحد الأدنى للتحويل (5 د.ل) للمستخدمين والمزودين
+    if (userProfile.role !== 'admin' && a < 5) {
+        return Swal.fire('تنبيه', 'الحد الأدنى للتحويل هو 5 د.ل', 'warning');
+    }
     
     Swal.fire({ title: t('transferring'), didOpen: function() { Swal.showLoading(); } });
     
