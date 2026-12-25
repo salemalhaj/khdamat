@@ -954,7 +954,7 @@ function navTo(page) {
 
 // ================= 7. الرئيسية والإعلانات =================
 /* ============================================================
-   سلايدر الإعلانات — انزلاق + نقاط + إيقاف مؤقت
+   سلايدر الإعلانات — انزلاق + نقاط + سحب تفاعلي + إيقاف مؤقت
    ============================================================ */
 
 var adsList = [];
@@ -1078,6 +1078,7 @@ function renderHome() {
             if (adsList.length > 0) {
                 setupAdsSliderControls();
                 goToAdSlide(currentAdIndex);
+                setSliderHeight();
             }
         });
     });
@@ -1088,7 +1089,7 @@ function buildAdsSlider() {
     if (adsList.length > 0) {
         var slides = '';
         for (var i = 0; i < adsList.length; i++) {
-            slides += '<div class="ad-slide"><img src="' + escHtml(adsList[i].image_url) + '" alt="إعلان"></div>';
+            slides += '<div class="ad-slide"><img src="' + escHtml(adsList[i].image_url) + '" alt="إعلان" onload="setSliderHeight()"></div>';
         }
         var dots = '';
         for (var i = 0; i < adsList.length; i++) {
@@ -1096,7 +1097,7 @@ function buildAdsSlider() {
         }
         adsHtml =
             '<div class="ad-slider" id="adsSlider">' +
-                '<div class="ad-track" id="adsTrack" style="transform: translateX(' + (currentAdIndex * 100) + '%);">' + slides + '</div>' +
+                '<div class="ad-track" id="adsTrack">' + slides + '</div>' +
             '</div>' +
             '<div class="ad-dots" id="adsDots">' + dots + '</div>';
     }
@@ -1109,15 +1110,18 @@ function goToAdSlide(index, skipTimer) {
     currentAdIndex = index;
 
     var track = document.getElementById('adsTrack');
-    if (track) {
+    var slider = document.getElementById('adsSlider');
+    if (track && slider) {
         track.style.transition = 'transform ' + adSpeed + 'ms ease';
-        track.style.transform = 'translateX(' + (index * 100) + '%)';
+        track.style.transform = 'translateX(' + (-index * slider.offsetWidth) + 'px)';
     }
 
     var dots = document.querySelectorAll('#adsDots span');
     dots.forEach(function(d, k) {
         d.classList.toggle('active', k === index);
     });
+
+    setSliderHeight();
 
     clearTimeout(adTimer);
     if (!skipTimer) {
@@ -1127,6 +1131,21 @@ function goToAdSlide(index, skipTimer) {
         adTimer = setTimeout(function() {
             goToAdSlide(currentAdIndex + 1);
         }, adDuration);
+    }
+}
+
+function setSliderHeight() {
+    var slider = document.getElementById('adsSlider');
+    var slides = document.querySelectorAll('.ad-slide');
+    if (!slider || !slides[currentAdIndex]) return;
+    var img = slides[currentAdIndex].querySelector('img');
+    if (!img) return;
+    if (img.complete && img.naturalHeight) {
+        slider.style.height = img.offsetHeight + 'px';
+    } else {
+        img.onload = function() {
+            slider.style.height = img.offsetHeight + 'px';
+        };
     }
 }
 
@@ -1152,7 +1171,7 @@ function setupAdsSliderControls() {
     var slider = document.getElementById('adsSlider');
     if (!slider) return;
 
-    // ✅ لا تعيد ضبط المؤقت إذا كان يعمل بالفعل (يكمل من حيث كان)
+    // ✅ لا تعيد ضبط المؤقت إذا كان يعمل بالفعل
     if (!adTimer) {
         adPaused = false;
         adRemaining = adDuration;
@@ -1162,30 +1181,94 @@ function setupAdsSliderControls() {
         }, adDuration);
     }
 
+    var track = document.getElementById('adsTrack');
     var touchStartX = 0;
     var touchStartY = 0;
+    var isDragging = false;
+    var startTranslate = 0;
+    var currentTranslate = 0;
 
+    // ✅ بدء السحب
     slider.addEventListener('touchstart', function(e) {
         touchStartX = e.touches[0].clientX;
         touchStartY = e.touches[0].clientY;
+        isDragging = false;
         pauseAdTimer();
+        startTranslate = -currentAdIndex * slider.offsetWidth;
+        if (track) track.style.transition = 'none';
     }, { passive: true });
 
+    // ✅ أثناء السحب: حرّك الـ track مع الإصبع
+    slider.addEventListener('touchmove', function(e) {
+        var dx = e.touches[0].clientX - touchStartX;
+        var dy = e.touches[0].clientY - touchStartY;
+        if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 10) {
+            isDragging = true;
+            currentTranslate = startTranslate + dx;
+            if (track) track.style.transform = 'translateX(' + currentTranslate + 'px)';
+        }
+    }, { passive: true });
+
+    // ✅ عند الإفلات: قرّر الانتقال أو الرجوع
     slider.addEventListener('touchend', function(e) {
         var dx = e.changedTouches[0].clientX - touchStartX;
         var dy = e.changedTouches[0].clientY - touchStartY;
-
-        if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 40) {
+        var threshold = slider.offsetWidth * 0.2;
+        if (track) track.style.transition = 'transform ' + adSpeed + 'ms ease';
+        if (isDragging && Math.abs(dx) > threshold) {
             if (dx > 0) goToAdSlide(currentAdIndex - 1);
             else goToAdSlide(currentAdIndex + 1);
         } else {
+            goToAdSlide(currentAdIndex);
             resumeAdTimer();
+        }
+        isDragging = false;
+    });
+
+    // ✅ الماوس (للاختبار على الكمبيوتر)
+    slider.addEventListener('mousedown', function(e) {
+        touchStartX = e.clientX;
+        touchStartY = e.clientY;
+        isDragging = false;
+        pauseAdTimer();
+        startTranslate = -currentAdIndex * slider.offsetWidth;
+        if (track) track.style.transition = 'none';
+    });
+
+    slider.addEventListener('mousemove', function(e) {
+        if (e.buttons !== 1) return;
+        var dx = e.clientX - touchStartX;
+        var dy = e.clientY - touchStartY;
+        if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 10) {
+            isDragging = true;
+            currentTranslate = startTranslate + dx;
+            if (track) track.style.transform = 'translateX(' + currentTranslate + 'px)';
         }
     });
 
-    slider.addEventListener('mousedown', function() { pauseAdTimer(); });
-    slider.addEventListener('mouseup', function() { resumeAdTimer(); });
-    slider.addEventListener('mouseleave', function() { if (adPaused) resumeAdTimer(); });
+    slider.addEventListener('mouseup', function(e) {
+        var dx = e.clientX - touchStartX;
+        var dy = e.clientY - touchStartY;
+        var threshold = slider.offsetWidth * 0.2;
+        if (track) track.style.transition = 'transform ' + adSpeed + 'ms ease';
+        if (isDragging && Math.abs(dx) > threshold) {
+            if (dx > 0) goToAdSlide(currentAdIndex - 1);
+            else goToAdSlide(currentAdIndex + 1);
+        } else {
+            goToAdSlide(currentAdIndex);
+            resumeAdTimer();
+        }
+        isDragging = false;
+    });
+
+    slider.addEventListener('mouseleave', function() {
+        if (isDragging) {
+            if (track) track.style.transition = 'transform ' + adSpeed + 'ms ease';
+            goToAdSlide(currentAdIndex);
+            resumeAdTimer();
+            isDragging = false;
+        }
+    });
 }
 
 // ================= 8. المحفظة (مع التبويبات السفلية) =================

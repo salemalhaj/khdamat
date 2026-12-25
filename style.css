@@ -270,41 +270,38 @@ input:focus, select:focus, textarea:focus {
 }
 
 /* ============================================================
-   سلايدر الإعلانات (انزلاق + نقاط)
+   سلايدر الإعلانات (انزلاق + نقاط) — ارتفاع مفتوح حسب الصورة
    ============================================================ */
 .ad-slider {
     position: relative;
     width: 100%;
-    height: 190px;
     overflow: hidden;
     border-radius: 15px;
     margin: 0 auto 10px auto;
     touch-action: pan-y;
     background: transparent;
+    transition: height 0.3s ease;   /* انتقال سلس للارتفاع */
 }
 
 .ad-track {
     display: flex;
-    flex-direction: row-reverse;   /* يعكس الترتيب البصري لتحقيق الاتجاه المطلوب */
-    height: 100%;
+    align-items: flex-start;        /* كل صورة تأخذ ارتفاعها */
     transition: transform 0.45s ease;
     will-change: transform;
 }
 
 .ad-slide {
     flex: 0 0 100%;
-    height: 100%;
-    display: flex;
-    justify-content: center;
-    align-items: center;
+    min-width: 100%;
 }
 
 .ad-slide img {
     width: 100%;
-    height: 100%;
-    object-fit: cover;
+    height: auto;                   /* الارتفاع تلقائي حسب الصورة */
+    object-fit: contain;            /* الصورة كاملة بدون قص */
     border-radius: 15px;
     display: block;
+    margin: 0 auto;
 }
 
 .ad-dots {
