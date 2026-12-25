@@ -270,45 +270,62 @@ input:focus, select:focus, textarea:focus {
 }
 
 /* ============================================================
-   سلايدر الإعلانات
+   سلايدر الإعلانات (انزلاق + نقاط)
    ============================================================ */
-.ad-slider { 
-    position: relative; 
-    width: 100%; 
-    height: 130px; 
-    overflow: hidden; 
-    margin-bottom: 15px; 
-    touch-action: pan-y; 
+.ad-slider {
+    position: relative;
+    width: 100%;
+    height: 190px;
+    overflow: hidden;
+    border-radius: 15px;
+    margin: 0 auto 10px auto;
+    touch-action: pan-y;
     background: transparent;
 }
 
-.ad-slide { 
-    position: absolute; 
-    top: 0; 
-    left: 0; 
-    width: 100%; 
-    height: 100%; 
-    opacity: 0; 
-    transform: scale(0.95); 
-    transition: opacity 0.3s ease, transform 0.3s ease; 
-    display: flex; 
-    justify-content: center; 
-    align-items: center; 
+.ad-track {
+    display: flex;
+    flex-direction: row-reverse;   /* يعكس الترتيب البصري لتحقيق الاتجاه المطلوب */
+    height: 100%;
+    transition: transform 0.45s ease;
+    will-change: transform;
 }
 
-.ad-slide.active { 
-    opacity: 1; 
-    transform: scale(1); 
-    z-index: 2; 
+.ad-slide {
+    flex: 0 0 100%;
+    height: 100%;
+    display: flex;
+    justify-content: center;
+    align-items: center;
 }
 
-.ad-slide img { 
-    width: 100%; 
-    height: 100%; 
-    object-fit: cover; 
-    border-radius: 16px;
-    box-shadow: var(--shadow);
-    border: 1px solid var(--border);
+.ad-slide img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: 15px;
+    display: block;
+}
+
+.ad-dots {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    padding: 8px 0 12px;
+}
+
+.ad-dots span {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--border);
+    cursor: pointer;
+    transition: background 0.3s, transform 0.3s;
+}
+
+.ad-dots span.active {
+    background: var(--primary);
+    transform: scale(1.25);
 }
 
 /* ============================================================ */
@@ -529,322 +546,4 @@ input:focus, select:focus, textarea:focus {
     background: var(--card-bg);
     padding: 5px 12px;
     border-radius: 12px;
-    display: inline-block;
-    position: relative;
-    left: 50%;
-    transform: translateX(-50%);
-}
-.chat-bubble-row {
-    display: flex;
-    margin-bottom: 8px;
-    align-items: flex-end;
-    gap: 6px;
-}
-.chat-bubble-row.mine { justify-content: flex-start; }
-.chat-bubble-row.theirs { justify-content: flex-end; }
-.chat-bubble {
-    max-width: 78%;
-    padding: 10px 12px;
-    border-radius: 14px;
-    font-size: 14px;
-    line-height: 1.5;
-    word-wrap: break-word;
-    position: relative;
-    box-shadow: 0 1px 3px rgba(0,0,0,0.08);
-}
-.chat-bubble-row.mine .chat-bubble {
-    background: var(--primary);
-    color: white;
-    border-bottom-left-radius: 4px;
-}
-.chat-bubble-row.theirs .chat-bubble {
-    background: var(--card-bg);
-    color: var(--text);
-    border: 1px solid var(--border);
-    border-bottom-right-radius: 4px;
-}
-.chat-bubble-time {
-    font-size: 10px;
-    opacity: 0.7;
-    margin-top: 4px;
-    display: flex;
-    justify-content: flex-end;
-    align-items: center;
-    gap: 4px;
-}
-.chat-bubble-row.theirs .chat-bubble-time { color: var(--text-muted); }
-.chat-bubble-time .read-marks { font-size: 11px; }
-.chat-bubble-time .read-marks.blue { color: #3498db; }
-.chat-bubble-time .read-marks.gray { color: rgba(255,255,255,0.6); }
-.chat-bubble-row.theirs .read-marks.gray { color: var(--text-muted); }
-
-.chat-bubble img.chat-image {
-    max-width: 220px;
-    max-height: 220px;
-    border-radius: 8px;
-    display: block;
-    cursor: pointer;
-}
-.chat-bubble audio.chat-audio {
-    max-width: 220px;
-    height: 36px;
-    margin: 4px 0;
-}
-.chat-bubble .chat-reply-preview {
-    border-right: 3px solid var(--accent);
-    background: rgba(0,0,0,0.05);
-    padding: 5px 8px;
-    margin-bottom: 6px;
-    font-size: 11px;
-    border-radius: 4px;
-    color: var(--text-muted);
-}
-.chat-bubble-row.mine .chat-bubble .chat-reply-preview {
-    background: rgba(255,255,255,0.15);
-    color: rgba(255,255,255,0.9);
-    border-right-color: rgba(255,255,255,0.5);
-}
-
-.chat-bubble-actions {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    gap: 4px;
-    opacity: 0;
-    transition: 0.2s;
-}
-.chat-bubble-row:hover .chat-bubble-actions { opacity: 1; }
-.chat-bubble-actions button {
-    background: none;
-    border: none;
-    color: var(--text-muted);
-    font-size: 12px;
-    cursor: pointer;
-    padding: 2px;
-}
-
-.chat-typing {
-    font-size: 12px;
-    color: var(--text-muted);
-    padding: 4px 15px;
-    font-style: italic;
-    min-height: 20px;
-    flex-shrink: 0;
-}
-
-.chat-input-bar {
-    background: var(--card-bg);
-    padding: 8px 10px;
-    border-top: 1px solid var(--border);
-    display: flex;
-    align-items: flex-end;
-    gap: 6px;
-    flex-shrink: 0;
-    position: relative;
-}
-.chat-input-bar input[type="text"] {
-    flex: 1;
-    margin: 0;
-    border: 1px solid var(--border);
-    border-radius: 20px;
-    padding: 10px 15px;
-    font-size: 14px;
-    background: var(--bg);
-}
-.chat-input-bar input[type="text"]:focus {
-    border-color: var(--primary);
-    box-shadow: 0 0 0 2px rgba(30,125,34,0.1);
-}
-.chat-input-btn {
-    background: var(--primary);
-    color: white;
-    border: none;
-    width: 42px;
-    height: 42px;
-    border-radius: 50%;
-    cursor: pointer;
-    font-size: 16px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-    transition: 0.2s;
-}
-.chat-input-btn:active { transform: scale(0.9); }
-.chat-input-btn.recording {
-    background: #e74c3c;
-    animation: pulse 1s infinite;
-}
-@keyframes pulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.1); } }
-
-.chat-emoji-picker {
-    position: absolute;
-    bottom: 100%;
-    right: 10px;
-    background: var(--card-bg);
-    border: 1px solid var(--border);
-    border-radius: 16px;
-    padding: 10px;
-    box-shadow: var(--shadow);
-    display: grid;
-    grid-template-columns: repeat(7, 1fr);
-    gap: 5px;
-    width: 260px;
-    max-height: 200px;
-    overflow-y: auto;
-    z-index: 10;
-}
-.chat-emoji-picker span {
-    font-size: 22px;
-    cursor: pointer;
-    text-align: center;
-    padding: 4px;
-    border-radius: 6px;
-    transition: 0.15s;
-}
-.chat-emoji-picker span:hover { background: var(--bg); }
-
-.chat-recording-indicator {
-    position: fixed;
-    bottom: 80px;
-    left: 50%;
-    transform: translateX(-50%);
-    background: #e74c3c;
-    color: white;
-    padding: 10px 20px;
-    border-radius: 30px;
-    font-weight: 700;
-    font-size: 14px;
-    z-index: 10001;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    box-shadow: 0 4px 15px rgba(231,76,60,0.4);
-}
-
-/* --- عرض السعر داخل المحادثة --- */
-.payment-request-bubble {
-    background: linear-gradient(135deg, #667eea, #764ba2);
-    color: white;
-    border-radius: 16px;
-    padding: 15px;
-    max-width: 320px;
-    box-shadow: 0 4px 15px rgba(102,126,234,0.3);
-}
-.payment-request-bubble .pr-title {
-    font-size: 12px;
-    opacity: 0.85;
-    margin-bottom: 6px;
-}
-.payment-request-bubble .pr-amount {
-    font-size: 28px;
-    font-weight: 800;
-    margin: 8px 0;
-}
-.payment-request-bubble .pr-type {
-    font-size: 12px;
-    background: rgba(255,255,255,0.2);
-    padding: 4px 10px;
-    border-radius: 10px;
-    display: inline-block;
-    margin-bottom: 8px;
-}
-.payment-request-bubble .pr-note {
-    font-size: 12px;
-    opacity: 0.9;
-    margin-bottom: 10px;
-}
-.payment-request-bubble .pr-actions {
-    display: flex;
-    gap: 8px;
-    margin-top: 10px;
-}
-.payment-request-bubble .pr-actions button {
-    flex: 1;
-    padding: 10px;
-    border: none;
-    border-radius: 10px;
-    font-weight: 700;
-    cursor: pointer;
-    font-size: 13px;
-}
-.payment-request-bubble .pr-actions button.accept {
-    background: #27ae60;
-    color: white;
-}
-.payment-request-bubble .pr-actions button.reject {
-    background: rgba(255,255,255,0.2);
-    color: white;
-}
-
-/* --- استجابة للشاشات الكبيرة (كمبيوتر) --- */
-@media (min-width: 768px) {
-    .chat-fullscreen {
-        max-width: 600px;
-        left: 50%;
-        transform: translateX(-50%);
-        border-radius: 20px;
-        top: 20px;
-        bottom: 20px;
-        box-shadow: 0 20px 60px rgba(0,0,0,0.3);
-    }
-}
-
-/* ============================================================ */
-/* ✅ حركات الرصيد (Animation)                                   */
-/* ============================================================ */
-
-/* 1. حركة الهيدر (من اليمين إلى اليسار) مع إزاحة الأيقونات */
-@keyframes slideFromRight {
-    from {
-        opacity: 0;
-        transform: translateX(20px);
-    }
-    to {
-        opacity: 1;
-        transform: translateX(0);
-    }
-}
-
-.balance-reveal {
-    animation: slideFromRight 0.4s ease forwards;
-}
-
-/* 2. حركة المحفظة والتعبئة (من الأعلى إلى الأسفل) */
-@keyframes slideFromTop {
-    from {
-        opacity: 0;
-        transform: translateY(-15px);
-    }
-    to {
-        opacity: 1;
-        transform: translateY(0);
-    }
-}
-
-.balance-reveal-down {
-    animation: slideFromTop 0.4s ease forwards;
-}
-
-/* ✅ Skeleton Loader للصور */
-@keyframes shimmer {
-    0% { background-position: -200% 0; }
-    100% { background-position: 200% 0; }
-}
-
-.skeleton-image {
-    background: linear-gradient(90deg, #e0e0e0 25%, #f5f5f5 50%, #e0e0e0 75%);
-    background-size: 200% 100%;
-    animation: shimmer 1.5s infinite linear;
-    border-radius: 10px;
-    position: relative;
-    overflow: hidden;
-}
-
-.skeleton-image::after {
-    content: '';
-    position: absolute;
-    top: 0; left: 0; right: 0; bottom: 0;
-    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.4), transparent);
-    animation: shimmer 1.5s infinite linear;
-}
+    display: inline

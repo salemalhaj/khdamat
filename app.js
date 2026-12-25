@@ -953,14 +953,17 @@ function navTo(page) {
 // ============================================================
 
 // ================= 7. الرئيسية والإعلانات =================
+/* ============================================================
+   سلايدر الإعلانات — انزلاق + نقاط + إيقاف مؤقت
+   ============================================================ */
+
 var adsList = [];
 var adDuration = 5000;
 var adSpeed = 300;
 var adTimer = null;
-var progressInterval = null;
 var currentAdIndex = 0;
-var adRemainingTime = 0;
-var isAdPaused = false;
+var adPaused = false;
+var adRemaining = 0;
 var adStartTime = 0;
 
 function renderHome() {
@@ -969,22 +972,7 @@ function renderHome() {
         var savedSpeed = localStorage.getItem('ad_speed_ms'); if (savedSpeed) adSpeed = Number(savedSpeed);
         _supabase.from('ads').select('*').order('created_at', { ascending: false }).then(function(adsRes) {
             adsList = adsRes.data || [];
-            var adsHtml = '';
-            if (adsList.length > 0) {
-                var bars = '';
-                for (var i = 0; i < adsList.length; i++) {
-                    bars += '<div style="flex:1; height:3px; background:rgba(150,150,150,0.3); border-radius:3px; overflow:hidden;"><div id="ad-bar-' + i + '" style="width:0%; height:100%; background:var(--accent); transition:width 0.1s linear;"></div></div>';
-                }
-                
-                // ✅ استخدام Skeleton Loader لصورة الإعلان
-                var adImageHtml = renderImageWithSkeleton(
-                    adsList[0].image_url || '',
-                    '',
-                    'width:100%; max-height:190px; object-fit:cover; border-radius:15px; display:block; margin:0 auto; transition:opacity ' + adSpeed + 'ms ease;'
-                );
-                
-                adsHtml = '<div id="pro-ads-box" style="margin: 0 auto 15px auto; max-width: 100%; user-select: none; -webkit-user-select: none;"><div style="display:flex; gap:5px; margin-bottom:8px; padding:0 5px;">' + bars + '</div><div id="ads-touch-area" style="position:relative; width:100%; border-radius:15px; overflow:hidden; cursor:pointer; touch-action:pan-y; text-align:center;">' + adImageHtml + '</div></div>';
-            }
+            var adsHtml = buildAdsSlider();
 
             // 1. الترحيب
             var c = '<div style="text-align:center; margin-bottom:15px;">';
@@ -1087,95 +1075,117 @@ function renderHome() {
 
             document.getElementById('page-home').innerHTML = c;
 
-            if (adsList.length > 0) { setupProAdsControls(); showProAdSlide(0); }
+            if (adsList.length > 0) {
+                setupAdsSliderControls();
+                goToAdSlide(currentAdIndex);
+            }
         });
     });
 }
 
-function showProAdSlide(index) {
-    clearTimeout(adTimer); clearInterval(progressInterval);
-    if (adsList.length === 0) return;
-    if (index >= adsList.length) index = 0;
-    if (index < 0) index = adsList.length - 1;
-    currentAdIndex = index;
-    
-    // ✅ البحث عن الصورة الفعلية داخل منطقة الإعلانات (بدلاً من المعرف الثابت)
-    var adsArea = document.getElementById('ads-touch-area');
-    var imgEl = adsArea ? adsArea.querySelector('img') : null;
-    var skeletonEl = adsArea ? adsArea.querySelector('.skeleton-image') : null;
-    
-    if (imgEl) {
-        imgEl.style.transition = 'opacity ' + adSpeed + 'ms ease';
-        imgEl.style.opacity = '0';
-        setTimeout(function() {
-            imgEl.src = adsList[currentAdIndex].image_url;
-            imgEl.style.opacity = '1';
-        }, adSpeed);
-    }
-    
-    // (اختياري) إظهار Skeleton أثناء تحميل الصورة الجديدة
-    if (skeletonEl) {
-        skeletonEl.style.display = 'block';
-        imgEl.onload = function() {
-            skeletonEl.style.display = 'none';
-            imgEl.style.display = 'block';
-        };
-    }
-
-    for (var i = 0; i < adsList.length; i++) {
-        var bar = document.getElementById('ad-bar-' + i);
-        if (bar) { if (i < currentAdIndex) bar.style.width = '100%'; else bar.style.width = '0%'; }
-    }
-    adRemainingTime = adDuration;
-    startProAdTimer();
-}
-
-function startProAdTimer() {
-    isAdPaused = false;
-    adStartTime = Date.now();
-    var currentBar = document.getElementById('ad-bar-' + currentAdIndex);
-    progressInterval = setInterval(function() {
-        if (!isAdPaused) {
-            var elapsed = Date.now() - adStartTime;
-            var totalElapsed = (adDuration - adRemainingTime) + elapsed;
-            var percent = Math.min((totalElapsed / adDuration) * 100, 100);
-            if (currentBar) currentBar.style.width = percent + '%';
+function buildAdsSlider() {
+    var adsHtml = '';
+    if (adsList.length > 0) {
+        var slides = '';
+        for (var i = 0; i < adsList.length; i++) {
+            slides += '<div class="ad-slide"><img src="' + escHtml(adsList[i].image_url) + '" alt="إعلان"></div>';
         }
-    }, 50);
-    adTimer = setTimeout(function() { showProAdSlide(currentAdIndex + 1); }, adRemainingTime);
+        var dots = '';
+        for (var i = 0; i < adsList.length; i++) {
+            dots += '<span' + (i === currentAdIndex ? ' class="active"' : '') + ' onclick="goToAdSlide(' + i + ')"></span>';
+        }
+        adsHtml =
+            '<div class="ad-slider" id="adsSlider">' +
+                '<div class="ad-track" id="adsTrack" style="transform: translateX(' + (currentAdIndex * 100) + '%);">' + slides + '</div>' +
+            '</div>' +
+            '<div class="ad-dots" id="adsDots">' + dots + '</div>';
+    }
+    return adsHtml;
 }
 
-function pauseProAd() {
-    if (isAdPaused) return;
-    isAdPaused = true;
+function goToAdSlide(index, skipTimer) {
+    if (adsList.length === 0) return;
+    index = ((index % adsList.length) + adsList.length) % adsList.length;
+    currentAdIndex = index;
+
+    var track = document.getElementById('adsTrack');
+    if (track) {
+        track.style.transition = 'transform ' + adSpeed + 'ms ease';
+        track.style.transform = 'translateX(' + (index * 100) + '%)';
+    }
+
+    var dots = document.querySelectorAll('#adsDots span');
+    dots.forEach(function(d, k) {
+        d.classList.toggle('active', k === index);
+    });
+
     clearTimeout(adTimer);
-    clearInterval(progressInterval);
-    adRemainingTime -= (Date.now() - adStartTime);
-    if (adRemainingTime < 0) adRemainingTime = 0;
+    if (!skipTimer) {
+        adPaused = false;
+        adRemaining = adDuration;
+        adStartTime = Date.now();
+        adTimer = setTimeout(function() {
+            goToAdSlide(currentAdIndex + 1);
+        }, adDuration);
+    }
 }
 
-function resumeProAd() {
-    if (!isAdPaused) return;
-    startProAdTimer();
+function pauseAdTimer() {
+    if (adPaused) return;
+    adPaused = true;
+    clearTimeout(adTimer);
+    adRemaining = Math.max(0, adRemaining - (Date.now() - adStartTime));
+    if (adRemaining <= 0) adRemaining = adDuration;
 }
 
-function setupProAdsControls() {
-    var box = document.getElementById('ads-touch-area');
-    if (!box) return;
+function resumeAdTimer() {
+    if (!adPaused) return;
+    adPaused = false;
+    adStartTime = Date.now();
+    clearTimeout(adTimer);
+    adTimer = setTimeout(function() {
+        goToAdSlide(currentAdIndex + 1);
+    }, adRemaining);
+}
+
+function setupAdsSliderControls() {
+    var slider = document.getElementById('adsSlider');
+    if (!slider) return;
+
+    // ✅ لا تعيد ضبط المؤقت إذا كان يعمل بالفعل (يكمل من حيث كان)
+    if (!adTimer) {
+        adPaused = false;
+        adRemaining = adDuration;
+        adStartTime = Date.now();
+        adTimer = setTimeout(function() {
+            goToAdSlide(currentAdIndex + 1);
+        }, adDuration);
+    }
+
     var touchStartX = 0;
-    box.addEventListener('touchstart', function(e) { touchStartX = e.touches[0].clientX; pauseProAd(); }, { passive: true });
-    box.addEventListener('touchend', function(e) {
-        var touchEndX = e.changedTouches[0].clientX;
-        var diff = touchStartX - touchEndX;
-        resumeProAd();
-        if (Math.abs(diff) > 40) {
-            if (diff > 0) showProAdSlide(currentAdIndex + 1);
-            else showProAdSlide(currentAdIndex - 1);
+    var touchStartY = 0;
+
+    slider.addEventListener('touchstart', function(e) {
+        touchStartX = e.touches[0].clientX;
+        touchStartY = e.touches[0].clientY;
+        pauseAdTimer();
+    }, { passive: true });
+
+    slider.addEventListener('touchend', function(e) {
+        var dx = e.changedTouches[0].clientX - touchStartX;
+        var dy = e.changedTouches[0].clientY - touchStartY;
+
+        if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 40) {
+            if (dx > 0) goToAdSlide(currentAdIndex - 1);
+            else goToAdSlide(currentAdIndex + 1);
+        } else {
+            resumeAdTimer();
         }
     });
-    box.addEventListener('mousedown', pauseProAd);
-    box.addEventListener('mouseup', resumeProAd);
-    box.addEventListener('mouseleave', function() { if (isAdPaused) resumeProAd(); });
+
+    slider.addEventListener('mousedown', function() { pauseAdTimer(); });
+    slider.addEventListener('mouseup', function() { resumeAdTimer(); });
+    slider.addEventListener('mouseleave', function() { if (adPaused) resumeAdTimer(); });
 }
 
 // ================= 8. المحفظة (مع التبويبات السفلية) =================
