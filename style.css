@@ -288,11 +288,14 @@ input:focus, select:focus, textarea:focus {
     align-items: flex-start;
     transition: transform 0.45s ease;
     will-change: transform;
+    width: 100%;
 }
 
 .ad-slide {
     flex: 0 0 100%;
     min-width: 100%;
+    width: 100%;
+    box-sizing: border-box;
 }
 
 .ad-slide img {
