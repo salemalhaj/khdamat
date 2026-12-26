@@ -1111,17 +1111,17 @@ function goToAdSlide(index, skipTimer, noTransition) {
     var track = document.getElementById('adsTrack');
     var slider = document.getElementById('adsSlider');
     if (track && slider) {
-        // ✅ إذا noTransition = true → بدون حركة (عند العودة للرئيسية)
+        // ✅ استخدم عرض ad-slide الفعلي (وليس slider.offsetWidth)
+        var slide = track.querySelector('.ad-slide');
+        var slideWidth = slide ? slide.offsetWidth : slider.offsetWidth;
         track.style.transition = noTransition ? 'none' : ('transform ' + adSpeed + 'ms ease');
-        track.style.transform = 'translateX(' + (-index * slider.offsetWidth) + 'px)';
+        track.style.transform = 'translateX(' + (-index * slideWidth) + 'px)';
     }
 
     var dots = document.querySelectorAll('#adsDots span');
     dots.forEach(function(d, k) {
         d.classList.toggle('active', k === index);
     });
-
-    // ❌ setSliderHeight() محذوفة (كانت تسبب الفراغ والانبثاق)
 
     clearTimeout(adTimer);
     if (!skipTimer) {
@@ -1131,21 +1131,6 @@ function goToAdSlide(index, skipTimer, noTransition) {
         adTimer = setTimeout(function() {
             goToAdSlide(currentAdIndex + 1);
         }, adDuration);
-    }
-}
-
-function setSliderHeight() {
-    var slider = document.getElementById('adsSlider');
-    var slides = document.querySelectorAll('.ad-slide');
-    if (!slider || !slides[currentAdIndex]) return;
-    var img = slides[currentAdIndex].querySelector('img');
-    if (!img) return;
-    if (img.complete && img.naturalHeight) {
-        slider.style.height = img.offsetHeight + 'px';
-    } else {
-        img.onload = function() {
-            slider.style.height = img.offsetHeight + 'px';
-        };
     }
 }
 
@@ -1188,13 +1173,19 @@ function setupAdsSliderControls() {
     var startTranslate = 0;
     var currentTranslate = 0;
 
+    // ✅ دالة مساعدة: عرض ad-slide الفعلي
+    function getSlideWidth() {
+        var slide = track ? track.querySelector('.ad-slide') : null;
+        return slide ? slide.offsetWidth : slider.offsetWidth;
+    }
+
     // ✅ بدء السحب
     slider.addEventListener('touchstart', function(e) {
         touchStartX = e.touches[0].clientX;
         touchStartY = e.touches[0].clientY;
         isDragging = false;
         pauseAdTimer();
-        startTranslate = -currentAdIndex * slider.offsetWidth;
+        startTranslate = -currentAdIndex * getSlideWidth();
         if (track) track.style.transition = 'none';
     }, { passive: true });
 
@@ -1213,7 +1204,7 @@ function setupAdsSliderControls() {
     slider.addEventListener('touchend', function(e) {
         var dx = e.changedTouches[0].clientX - touchStartX;
         var dy = e.changedTouches[0].clientY - touchStartY;
-        var threshold = slider.offsetWidth * 0.2;
+        var threshold = getSlideWidth() * 0.2;
         if (track) track.style.transition = 'transform ' + adSpeed + 'ms ease';
         if (isDragging && Math.abs(dx) > threshold) {
             if (dx > 0) goToAdSlide(currentAdIndex - 1);
@@ -1231,7 +1222,7 @@ function setupAdsSliderControls() {
         touchStartY = e.clientY;
         isDragging = false;
         pauseAdTimer();
-        startTranslate = -currentAdIndex * slider.offsetWidth;
+        startTranslate = -currentAdIndex * getSlideWidth();
         if (track) track.style.transition = 'none';
     });
 
@@ -1249,7 +1240,7 @@ function setupAdsSliderControls() {
     slider.addEventListener('mouseup', function(e) {
         var dx = e.clientX - touchStartX;
         var dy = e.clientY - touchStartY;
-        var threshold = slider.offsetWidth * 0.2;
+        var threshold = getSlideWidth() * 0.2;
         if (track) track.style.transition = 'transform ' + adSpeed + 'ms ease';
         if (isDragging && Math.abs(dx) > threshold) {
             if (dx > 0) goToAdSlide(currentAdIndex - 1);
@@ -1360,6 +1351,10 @@ async function showWalletBalance() {
 
     // ✅ بعد 5 ثوانٍ: حركة عكسية (من الأسفل إلى الأعلى) ثم العودة للنجوم
     setTimeout(function() {
+        // ✅ أزل الكلاس أولاً (لإزالة animation)
+        display.classList.remove('balance-reveal-down');
+        if (pendingDisplay) pendingDisplay.classList.remove('balance-reveal-down');
+
         // حركة عكسية: انزلاق إلى الأعلى + اختفاء
         display.style.transition = 'transform 0.4s ease, opacity 0.4s ease';
         display.style.transform = 'translateY(-15px)';
@@ -1373,7 +1368,6 @@ async function showWalletBalance() {
 
         // بعد انتهاء الحركة العكسية: إعادة النجوم
         setTimeout(function() {
-            display.classList.remove('balance-reveal-down');
             display.style.transition = '';
             display.style.transform = '';
             display.style.opacity = '';
@@ -1832,12 +1826,39 @@ async function showRechargeBalance() {
     if (pendingDisplay) pendingDisplay.innerText = pending + ' د.ل';
     if (eyeIcon) eyeIcon.style.display = 'none';
 
-    // إعادة النجوم بعد 5 ثوانٍ
+    // ✅ بعد 5 ثوانٍ: حركة عكسية (من الأسفل إلى الأعلى) ثم العودة للنجوم
     setTimeout(function() {
+        // ✅ أزل الكلاس أولاً (لإزالة animation)
         availableDisplay.classList.remove('balance-reveal-down');
-        availableDisplay.innerText = '****';
-        if (pendingDisplay) pendingDisplay.innerText = '****';
-        if (eyeIcon) eyeIcon.style.display = 'inline-block';
+        if (pendingDisplay) pendingDisplay.classList.remove('balance-reveal-down');
+
+        // حركة عكسية: انزلاق إلى الأعلى + اختفاء
+        availableDisplay.style.transition = 'transform 0.4s ease, opacity 0.4s ease';
+        availableDisplay.style.transform = 'translateY(-15px)';
+        availableDisplay.style.opacity = '0';
+
+        if (pendingDisplay) {
+            pendingDisplay.style.transition = 'transform 0.4s ease, opacity 0.4s ease';
+            pendingDisplay.style.transform = 'translateY(-15px)';
+            pendingDisplay.style.opacity = '0';
+        }
+
+        // بعد انتهاء الحركة العكسية: إعادة النجوم
+        setTimeout(function() {
+            availableDisplay.style.transition = '';
+            availableDisplay.style.transform = '';
+            availableDisplay.style.opacity = '';
+            availableDisplay.innerText = '****';
+
+            if (pendingDisplay) {
+                pendingDisplay.style.transition = '';
+                pendingDisplay.style.transform = '';
+                pendingDisplay.style.opacity = '';
+                pendingDisplay.innerText = '****';
+            }
+
+            if (eyeIcon) eyeIcon.style.display = 'inline-block';
+        }, 400);
     }, 5000);
 }
 
@@ -6180,6 +6201,9 @@ async function showHeaderBalance() {
 
     // ✅ بعد 5 ثوانٍ: حركة عكسية (انزلاق إلى اليمين) ثم العودة للنجوم
     setTimeout(function() {
+        // ✅ أزل الكلاس أولاً (لإزالة animation)
+        display.classList.remove('balance-reveal');
+
         // حركة عكسية: انزلاق إلى اليمين + اختفاء
         display.style.transition = 'transform 0.4s ease, opacity 0.4s ease';
         display.style.transform = 'translateX(20px)';
@@ -6187,7 +6211,6 @@ async function showHeaderBalance() {
 
         // بعد انتهاء الحركة العكسية: إعادة النجوم
         setTimeout(function() {
-            display.classList.remove('balance-reveal');
             display.style.transition = '';
             display.style.transform = '';
             display.style.opacity = '';
