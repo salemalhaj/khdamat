@@ -1085,21 +1085,27 @@ function renderHome() {
 
 function buildAdsSlider() {
     var adsHtml = '';
-    if (adsList.length > 0) {
-        var slides = '';
-        for (var i = 0; i < adsList.length; i++) {
-            slides += '<div class="ad-slide"><img src="' + escHtml(adsList[i].image_url) + '" alt="إعلان"></div>';
-        }
-        var dots = '';
-        for (var i = 0; i < adsList.length; i++) {
-            dots += '<span' + (i === currentAdIndex ? ' class="active"' : '') + ' onclick="goToAdSlide(' + i + ')"></span>';
-        }
-        adsHtml =
-            '<div class="ad-slider" id="adsSlider">' +
-                '<div class="ad-track" id="adsTrack">' + slides + '</div>' +
-            '</div>' +
-            '<div class="ad-dots" id="adsDots">' + dots + '</div>';
+    if (adsList.length === 0) return '';
+
+    var slides = '';
+    for (var i = 0; i < adsList.length; i++) {
+        slides += '<div class="ad-slide" style="flex: 0 0 100% !important; min-width: 100% !important; width: 100% !important; box-sizing: border-box; overflow: hidden;">' +
+                      '<img src="' + escHtml(adsList[i].image_url) + '" alt="إعلان" style="width: 100%; height: auto; display: block; object-fit: contain;">' +
+                  '</div>';
     }
+
+    var dots = '';
+    for (var j = 0; j < adsList.length; j++) {
+        dots += '<span' + (j === currentAdIndex ? ' class="active"' : '') +
+                ' onclick="goToAdSlide(' + j + ')"></span>';
+    }
+
+    adsHtml =
+        '<div class="ad-slider" id="adsSlider" style="overflow: hidden !important; width: 100%; position: relative;">' +
+            '<div class="ad-track" id="adsTrack" style="display: flex !important; width: 100%; transition: transform 0.3s ease;">' + slides + '</div>' +
+        '</div>' +
+        '<div class="ad-dots" id="adsDots">' + dots + '</div>';
+
     return adsHtml;
 }
 
