@@ -295,6 +295,7 @@ input:focus, select:focus, textarea:focus {
     will-change: transform;
     width: 100%;
     min-width: 100%;
+    gap: 10px;                 /* ✅ مسافة 10 بكسل بين الصناديق */
 }
 
 .ad-slide {
@@ -322,6 +323,7 @@ input:focus, select:focus, textarea:focus {
     justify-content: center;
     gap: 8px;
     padding: 8px 0 12px;
+    direction: ltr;            /* ✅ النقاط من اليسار لليمين — تطابق ترتيب الصور */
 }
 
 .ad-dots span {
