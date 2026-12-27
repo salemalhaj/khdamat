@@ -270,36 +270,46 @@ input:focus, select:focus, textarea:focus {
 }
 
 /* ============================================================
-   سلايدر الإعلانات (انزلاق + نقاط) — ارتفاع مفتوح حسب الصورة
+   سلايدر الإعلانات — انزلاق + نقاط (معدّل لضمان عدم الالتصاق)
    ============================================================ */
 .ad-slider {
     position: relative;
     width: 100%;
+    max-width: 100%;
     overflow: hidden;
     border-radius: 15px;
     margin: 0 auto 10px auto;
     touch-action: pan-y;
     background: transparent;
     transition: height 0.3s ease;
+    direction: ltr;            /* ✅ يضمن أن الترتيب من اليسار لليمين */
+    flex-shrink: 0;
 }
 
 .ad-track {
     display: flex;
+    flex-direction: row;       /* ✅ يضمن أن الشرائح في صف أفقي واحد */
+    flex-wrap: nowrap;         /* ✅ يمنع التفاف الشرائح إلى سطر جديد */
     align-items: flex-start;
     transition: transform 0.45s ease;
     will-change: transform;
     width: 100%;
+    min-width: 100%;
 }
 
 .ad-slide {
-    flex: 0 0 100%;
+    flex: 0 0 100%;            /* ✅ لا تنكمش ولا تتمدد — تأخذ 100% */
     min-width: 100%;
+    max-width: 100%;
     width: 100%;
     box-sizing: border-box;
+    overflow: hidden;          /* ✅ يمنع أي صورة إضافية داخل الصندوق */
+    display: block;
 }
 
 .ad-slide img {
     width: 100%;
+    max-width: 100%;
     height: auto;
     object-fit: contain;
     border-radius: 15px;
