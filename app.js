@@ -927,7 +927,14 @@ function navTo(page) {
     var navTarget = document.getElementById('nav-' + page);
     if (navTarget) navTarget.classList.add('active');
     
-    if (page === 'home') renderHome();
+    if (page === 'home') {
+    // ✅ إذا كان الإعلان موجوداً بالفعل — لا تُعِد بناءه — الإعلان يستمر كما هو
+    var existingSlider = document.getElementById('adsSlider');
+    if (!existingSlider) {
+        renderHome();
+    }
+}
+
     if (page === 'daily-reward') renderDailyReward();
     if (page === 'wallet') renderWallet();
     if (page === 'recharge') renderRecharge();
@@ -1117,11 +1124,22 @@ function goToAdSlide(index, skipTimer, noTransition) {
     var track = document.getElementById('adsTrack');
     var slider = document.getElementById('adsSlider');
     if (track && slider) {
-        // ✅ استخدم عرض ad-slide الفعلي (وليس slider.offsetWidth)
         var slide = track.querySelector('.ad-slide');
         var slideWidth = slide ? slide.offsetWidth : slider.offsetWidth;
-        track.style.transition = noTransition ? 'none' : ('transform ' + adSpeed + 'ms ease');
-        track.style.transform = 'translateX(' + (-index * slideWidth) + 'px)';
+
+        // ✅ احسب المسافة الفعلية بين الصناديق (gap)
+        var gap = 0;
+        if (track.children.length > 1) {
+            gap = track.children[1].offsetLeft - track.children[0].offsetLeft - slideWidth;
+        }
+        var step = slideWidth + gap;
+
+        // ✅ إذا كانت الصفحة مخفية (slideWidth = 0) — لا تُنفّذ translateX
+        //    لكن currentAdIndex يتقدم — والمؤقت يستمر
+        if (slideWidth > 0) {
+            track.style.transition = noTransition ? 'none' : ('transform ' + adSpeed + 'ms ease');
+            track.style.transform = 'translateX(' + (-index * step) + 'px)';
+        }
     }
 
     var dots = document.querySelectorAll('#adsDots span');
@@ -4202,6 +4220,8 @@ function uploadAd() {
             if (insRes.error) return Swal.fire('خطأ', insRes.error.message, 'error');
             Swal.fire('تم', 'تم إضافة الإعلان', 'success');
             loadAdminAds();
+            // ✅ أعد بناء الإعلان في الرئيسية — لتظهر الصورة الجديدة مباشرة
+            if (typeof renderHome === 'function') renderHome();
         });
     });
 }
