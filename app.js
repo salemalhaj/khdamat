@@ -1084,7 +1084,22 @@ function renderHome() {
 
             if (adsList.length > 0) {
                 setupAdsSliderControls();
-                goToAdSlide(currentAdIndex, false, true);   // ✅ بدون حركة عند العودة
+                // ✅ انتظر تحميل الصورة الأولى — ثم انتقل (حتى يكون slideWidth صحيحاً)
+                var firstImg = document.querySelector('#adsTrack .ad-slide img');
+                if (firstImg) {
+                    if (firstImg.complete && firstImg.naturalWidth > 0) {
+                        goToAdSlide(currentAdIndex, false, true);
+                    } else {
+                        firstImg.onload = function() {
+                            goToAdSlide(currentAdIndex, false, true);
+                        };
+                        firstImg.onerror = function() {
+                            goToAdSlide(currentAdIndex, false, true);
+                        };
+                    }
+                } else {
+                    goToAdSlide(currentAdIndex, false, true);
+                }
             }
         });
     });
