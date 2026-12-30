@@ -166,6 +166,15 @@ function escHtml(v) {
         return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c];
     });
 }
+
+function loadingSpinner(small) {
+    return '<div class="loading-spinner' + (small ? ' small' : '') + '">' +
+               '<div class="logo-frame">' +
+                   '<img src="logo.png" alt="Loading" class="logo-spinner">' +
+               '</div>' +
+           '</div>';
+}
+
 function escJs(s) {
     return String(s == null ? '' : s).replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\r/g, '\\r').replace(/\n/g, '\\n').replace(/</g, '\\x3c');
 }
@@ -516,7 +525,7 @@ async function doLogin() {
         return Swal.fire(t('alert'), t('fill_fields'), 'warning');
     }
 
-    Swal.fire({ title: 'جاري الدخول...', allowOutsideClick: false, didOpen: function() { Swal.showLoading(); } });
+    Swal.fire({ html: loadingSpinner(), showConfirmButton: false, allowOutsideClick: false, background: 'transparent', backdrop: 'rgba(0,0,0,0.5)' });
 
     try {
         // 2. تسجيل الدخول عبر Supabase
@@ -1303,6 +1312,7 @@ function setupAdsSliderControls() {
 
 // ================= 8. المحفظة (مع التبويبات السفلية) =================
 function renderWallet() {
+    document.getElementById('page-wallet').innerHTML = loadingSpinner();
     _supabase.from('wallets').select('id, balance, pending_balance').eq('user_id', currentUser.id).maybeSingle().then(function(wRes) {
         if (!wRes.data) {
             document.getElementById('page-wallet').innerHTML = '<div class="card"><p style="text-align:center;">' + t('error') + ' — لا توجد محفظة</p></div>';

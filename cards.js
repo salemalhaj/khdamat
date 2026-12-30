@@ -8,7 +8,7 @@ function renderCardsPage() {
   if (cardsState.currentCompany) return renderCardProducts();
   if (cardsState.currentCategory) return renderCardCompanies();
   var container = document.getElementById('page-cards');
-  container.innerHTML = '<h2 style="color:var(--primary); margin-bottom:15px;"><i class="fa-solid fa-store"></i> المتجر</h2><div id="cards-cats-grid" class="grid-2" style="gap:12px;"></div>';
+  container.innerHTML = '<h2 style="color:var(--primary); margin-bottom:15px;"><i class="fa-solid fa-store"></i> المتجر</h2><div id="cards-cats-grid" class="grid-2" style="gap:12px;"><div style="grid-column:1/-1;">' + loadingSpinner() + '</div></div>';
   _supabase.from('card_categories').select('*').order('display_order').then(function(res) {
     if (!res.data || !res.data.length) { document.getElementById('cards-cats-grid').innerHTML = '<p style="text-align:center; grid-column:1/-1;">لا توجد فئات</p>'; return; }
     cardsState.categories = res.data;
@@ -28,7 +28,7 @@ function backToCompanies() { cardsState.currentCompany = null; renderCardCompani
 function renderCardCompanies() {
   var catName = '';
   cardsState.categories.forEach(function(c) { if (c.id === cardsState.currentCategory) catName = currentLang === 'ar' ? c.name_ar : c.name_en; });
-  document.getElementById('page-cards').innerHTML = '<div style="display:flex; align-items:center; gap:10px; margin-bottom:15px;"><button onclick="backToCategories()" style="background:none; border:none; color:var(--primary); font-size:20px; cursor:pointer;"><i class="fa-solid fa-arrow-right"></i></button><h2 style="color:var(--primary); margin:0;">' + escHtml(catName) + '</h2></div><div id="companies-grid" class="grid-2" style="gap:12px;"><p style="text-align:center; grid-column:1/-1;">' + t('loading') + '</p></div>';
+  document.getElementById('page-cards').innerHTML = '<div style="display:flex; align-items:center; gap:10px; margin-bottom:15px;"><button onclick="backToCategories()" style="background:none; border:none; color:var(--primary); font-size:20px; cursor:pointer;"><i class="fa-solid fa-arrow-right"></i></button><h2 style="color:var(--primary); margin:0;">' + escHtml(catName) + '</h2></div><div id="companies-grid" class="grid-2" style="gap:12px;"><div style="grid-column:1/-1;">' + loadingSpinner() + '</div></div>';
   _supabase.from('companies').select('*').eq('category_id', cardsState.currentCategory).eq('is_active', true).order('display_order').then(function(res) {
     if (!res.data || !res.data.length) { document.getElementById('companies-grid').innerHTML = '<p style="text-align:center; grid-column:1/-1;">لا توجد شركات</p>'; return; }
     var html = '';
@@ -42,7 +42,7 @@ function renderCardCompanies() {
 
 function renderCardProducts() {
   var company = cardsState.currentCompany;
-  document.getElementById('page-cards').innerHTML = '<div style="display:flex; align-items:center; gap:10px; margin-bottom:15px;"><button onclick="backToCompanies()" style="background:none; border:none; color:var(--primary); font-size:20px; cursor:pointer;"><i class="fa-solid fa-arrow-right"></i></button><h2 style="color:var(--primary); margin:0;">' + escHtml(company.name) + '</h2></div><div id="products-grid" style="display:flex; flex-direction:column; gap:10px;"><p style="text-align:center;">' + t('loading') + '</p></div>';
+  document.getElementById('page-cards').innerHTML = '<div style="display:flex; align-items:center; gap:10px; margin-bottom:15px;"><button onclick="backToCompanies()" style="background:none; border:none; color:var(--primary); font-size:20px; cursor:pointer;"><i class="fa-solid fa-arrow-right"></i></button><h2 style="color:var(--primary); margin:0;">' + escHtml(company.name) + '</h2></div><div id="products-grid" style="display:flex; flex-direction:column; gap:10px;">' + loadingSpinner() + '</div>';
   _supabase.from('card_products').select('*').eq('company_id', company.id).eq('is_active', true).order('display_order').then(function(res) {
     if (!res.data || !res.data.length) { document.getElementById('products-grid').innerHTML = '<p style="text-align:center;">لا توجد فئات</p>'; return; }
     var html = '';
@@ -94,7 +94,7 @@ function updateCartBadge() {
 
 // ✅ النسخة المُحدّثة: تصفّي العناصر اليتيمة وتحذفها تلقائياً
 function renderCart() {
-  document.getElementById('page-cart').innerHTML = '<h2 style="color:var(--primary); margin-bottom:15px;"><i class="fa-solid fa-cart-shopping"></i> السلة</h2><div id="cart-body"><p>' + t('loading') + '</p></div>';
+  document.getElementById('page-cart').innerHTML = '<h2 style="color:var(--primary); margin-bottom:15px;"><i class="fa-solid fa-cart-shopping"></i> السلة</h2><div id="cart-body">' + loadingSpinner() + '</div>';
   _supabase.from('cart_items').select('*, card_products(name, price, value, company_id, stock, fulfillment_type, companies(name))').eq('user_id', currentUser.id).then(function(res) {
     var allItems = res.data || [];
 
@@ -236,7 +236,7 @@ function copySingle(text, btn) {
 function renderMyPurchases() {
   var container = document.getElementById('page-my-purchases');
   if (!container) return;
-  container.innerHTML = '<h2 style="color:var(--primary); margin-bottom:15px;"><i class="fa-solid fa-receipt"></i> مشترياتي</h2><div id="purchases-body"><p>' + t('loading') + '</p></div>';
+  container.innerHTML = '<h2 style="color:var(--primary); margin-bottom:15px;"><i class="fa-solid fa-receipt"></i> مشترياتي</h2><div id="purchases-body">' + loadingSpinner() + '</div>';
 
   _supabase.from('card_orders')
     .select('*, card_order_items(*), digital_codes(*)')

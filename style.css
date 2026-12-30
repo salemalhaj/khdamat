@@ -874,3 +874,56 @@ input:focus, select:focus, textarea:focus {
     background: linear-gradient(90deg, transparent, rgba(255,255,255,0.4), transparent);
     animation: shimmer 1.5s infinite linear;
 }
+
+/* ============================================================
+   Loading Spinner — إطار + شعار ينبضان معاً (ظهور + تكبير خفيف)
+   ============================================================ */
+.loading-spinner {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 30px 0;
+}
+
+.loading-spinner .logo-frame {
+    width: 80px;
+    height: 80px;
+    border-radius: 22px;
+    background: var(--card-bg);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.08);
+    border: 1px solid var(--border);
+    animation: framePulse 1.6s ease-in-out infinite;
+}
+
+.loading-spinner .logo-spinner {
+    width: 50px;
+    height: 50px;
+    object-fit: contain;
+}
+
+@keyframes framePulse {
+    0%, 100% {
+        opacity: 1;
+        transform: scale(1);
+    }
+    50% {
+        opacity: 0.15;
+        transform: scale(0.92);
+    }
+}
+
+.loading-spinner.small {
+    padding: 15px 0;
+}
+.loading-spinner.small .logo-frame {
+    width: 56px;
+    height: 56px;
+    border-radius: 16px;
+}
+.loading-spinner.small .logo-spinner {
+    width: 34px;
+    height: 34px;
+}
