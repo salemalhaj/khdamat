@@ -175,6 +175,25 @@ function loadingSpinner(small) {
            '</div>';
 }
 
+function loginSkeleton() {
+    return '<div class="skeleton-screen">' +
+               '<div class="skeleton-hero">' +
+                   '<div class="skeleton-logo-circle"></div>' +
+               '</div>' +
+               '<div class="skeleton-card">' +
+                   '<div class="skeleton-line title"></div>' +
+                   '<div class="skeleton-line subtitle"></div>' +
+                   '<div class="skeleton-input"></div>' +
+                   '<div class="skeleton-input"></div>' +
+                   '<div class="skeleton-btn"></div>' +
+                   '<div class="skeleton-links">' +
+                       '<div class="skeleton-link"></div>' +
+                       '<div class="skeleton-link"></div>' +
+                   '</div>' +
+               '</div>' +
+           '</div>';
+}
+
 function escJs(s) {
     return String(s == null ? '' : s).replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\r/g, '\\r').replace(/\n/g, '\\n').replace(/</g, '\\x3c');
 }
@@ -517,7 +536,6 @@ async function doSignup() {
 // ============================================================
 
 async function doLogin() {
-    // 1. جلب البيانات من الحقول
     var email = document.getElementById('login-email').value.trim();
     var password = document.getElementById('login-password').value;
     
@@ -525,35 +543,35 @@ async function doLogin() {
         return Swal.fire(t('alert'), t('fill_fields'), 'warning');
     }
 
-    Swal.fire({ html: loadingSpinner(), showConfirmButton: false, allowOutsideClick: false, background: 'transparent', backdrop: 'rgba(0,0,0,0.5)' });
+    // ✅ احفظ شاشة الدخول الأصلية لعرض الهيكل العظمي مؤقتاً
+    var _authContainer = document.getElementById('auth-container');
+    var _authOriginalHTML = _authContainer.innerHTML;
+    _authContainer.innerHTML = loginSkeleton();
 
     try {
-        // 2. تسجيل الدخول عبر Supabase
         var authRes = await _supabase.auth.signInWithPassword({ email: email, password: password });
         
         if (authRes.error) {
+            if (_authContainer) _authContainer.innerHTML = _authOriginalHTML;
             return Swal.fire(t('login_failed'), t('invalid_creds'), 'error');
         }
 
         var userId = authRes.data.user.id;
 
-        // 3. جلب الملف الشخصي
         var profileRes = await _supabase.from('profiles').select('*').eq('id', userId).maybeSingle();
         if (profileRes.error || !profileRes.data) {
+            if (_authContainer) _authContainer.innerHTML = _authOriginalHTML;
             return Swal.fire(t('error'), t('profile_not_found'), 'error');
         }
         
         currentUser = authRes.data.user;
         userProfile = profileRes.data;
 
-        // 4. ✅ تسجيل الجهاز في login_devices (بدون منع الدخول)
         try {
-            // نستخدم دالة البصمة الموجودة عندك
             var fullFingerprint = await getDeviceFingerprint();
             var fingerprintParts = fullFingerprint.split('::');
             var hardwareHash = fingerprintParts.length > 1 ? fingerprintParts[1] : fullFingerprint;
             
-            // جلب الـ IP (إذا كانت الدالة موجودة)
             var ipAddress = 'unknown';
             if (typeof getIPAddress === 'function') {
                 ipAddress = await getIPAddress();
@@ -561,7 +579,6 @@ async function doLogin() {
             
             var deviceName = navigator.userAgent;
 
-            // البحث عن السجل
             var findRes = await _supabase
                 .from('login_devices')
                 .select('id')
@@ -570,7 +587,6 @@ async function doLogin() {
                 .maybeSingle();
 
             if (findRes.data) {
-                // تحديث السجل الموجود (وإعادة تنشيطه إذا كان مطروداً)
                 await _supabase
                     .from('login_devices')
                     .update({
@@ -582,7 +598,6 @@ async function doLogin() {
                     })
                     .eq('id', findRes.data.id);
             } else {
-                // إضافة سجل جديد
                 await _supabase
                     .from('login_devices')
                     .insert({
@@ -595,19 +610,17 @@ async function doLogin() {
             }
         } catch (devErr) {
             console.warn('[login_devices]', devErr);
-            // لا نوقف الدخول إذا فشل تسجيل الجهاز
         }
 
-        // 5. إخفاء شاشة الدخول وإظهار التطبيق
         Swal.close();
         document.getElementById('auth-container').classList.add('hidden');
         document.getElementById('main-app').classList.remove('hidden');
         
-        // 6. إعداد الواجهة
         setupUI();
         navTo('home');
-
+        
     } catch (err) {
+        if (_authContainer) _authContainer.innerHTML = _authOriginalHTML;
         console.error('[login]', err);
         handleError(err);
     }
