@@ -5430,6 +5430,8 @@ async function completeRide(rideId) {
     Swal.fire({ title: 'جاري إنهاء الرحلة...', didOpen: function() { Swal.showLoading(); } });
     var res = await _supabase.from('rides').update({ status: 'completed' }).eq('id', rideId);
     if (res.error) return Swal.fire('خطأ', res.error.message, 'error');
+    // ✅ أوقف تتبع موقع السائق — انتهت الرحلة
+    stopDriverTracking();
     Swal.fire('تم', 'تم إنهاء الرحلة! بانتظار تأكيد الراكب.', 'success');
     renderDriverPage();
 }
@@ -5497,10 +5499,26 @@ async function acceptRide(rideId) {
 
         if (updateWallet.error) throw new Error(updateWallet.error.message);
 
-        // 4. تحديث حالة الرحلة
-        var updateRide = await _supabase.from('rides').update({ 
-            status: 'accepted', 
-            driver_id: currentUser.id 
+        // ✅ احصل على موقع السائق الحالي
+        var driverLat = null, driverLng = null;
+        try {
+            var pos = await new Promise(function(resolve, reject) {
+                navigator.geolocation.getCurrentPosition(resolve, reject, { timeout: 5000, enableHighAccuracy: true });
+            });
+            driverLat = pos.coords.latitude;
+            driverLng = pos.coords.longitude;
+        } catch (geoErr) {
+            console.warn('[geo]', geoErr);
+        }
+
+        // 4. تحديث حالة الرحلة + حفظ موقع السائق ونقطة بدايته
+        var updateRide = await _supabase.from('rides').update({
+            status: 'accepted',
+            driver_id: currentUser.id,
+            driver_lat: driverLat,
+            driver_lng: driverLng,
+            start_lat: driverLat,
+            start_lng: driverLng
         }).eq('id', rideId);
 
         if (updateRide.error) {
@@ -5512,11 +5530,90 @@ async function acceptRide(rideId) {
             throw new Error(updateRide.error.message);
         }
 
+        // ✅ ابدأ تتبع موقع السائق تلقائياً
+        startDriverTracking(rideId);
+
         Swal.fire('تم', 'تم قبول الرحلة وحجز المبلغ بنجاح! يرجى التوجه للراكب.', 'success');
-        renderDriverPage(); // تحديث الصفحة
+        renderDriverPage();
 
     } catch (err) {
         Swal.fire('فشل القبول', err.message, 'error');
+    }
+}
+
+// ✅ تتبع موقع السائق — إرسال الموقع تلقائياً كل 5 ثوانٍ
+var driverWatchId = null;
+var driverTrackingInterval = null;
+
+function startDriverTracking(rideId) {
+    // أوقف أي تتبع سابق
+    stopDriverTracking();
+
+    if (!navigator.geolocation) {
+        console.warn('[tracking] geolocation غير مدعوم');
+        return;
+    }
+
+    // استخدم watchPosition — يتحدث تلقائياً عند تحرك السائق
+    driverWatchId = navigator.geolocation.watchPosition(
+        function(pos) {
+            var lat = pos.coords.latitude;
+            var lng = pos.coords.longitude;
+            // حدّث الموقع في Supabase
+            _supabase.from('rides').update({
+                driver_lat: lat,
+                driver_lng: lng
+            }).eq('id', rideId).then(function(res) {
+                if (res.error) console.warn('[tracking update]', res.error);
+            });
+        },
+        function(err) {
+            console.warn('[tracking geo]', err);
+        },
+        { enableHighAccuracy: true, maximumAge: 3000, timeout: 10000 }
+    );
+}
+
+function stopDriverTracking() {
+    if (driverWatchId !== null) {
+        navigator.geolocation.clearWatch(driverWatchId);
+        driverWatchId = null;
+    }
+}
+
+// ✅ تتبع موقع الزبون — إرسال الموقع تلقائياً
+var clientWatchId = null;
+
+function startClientTracking(rideId) {
+    stopClientTracking();
+
+    if (!navigator.geolocation) {
+        console.warn('[tracking] geolocation غير مدعوم');
+        return;
+    }
+
+    clientWatchId = navigator.geolocation.watchPosition(
+        function(pos) {
+            var lat = pos.coords.latitude;
+            var lng = pos.coords.longitude;
+            _supabase.from('rides').update({
+                client_lat: lat,
+                client_lng: lng
+            }).eq('id', rideId).then(function(res) {
+                if (res.error) console.warn('[client tracking update]', res.error);
+            });
+        },
+        function(err) {
+            console.warn('[client tracking geo]', err);
+        },
+        { enableHighAccuracy: true, maximumAge: 3000, timeout: 10000 }
+    );
+}
+
+function stopClientTracking() {
+    if (clientWatchId !== null) {
+        navigator.geolocation.clearWatch(clientWatchId);
+        clientWatchId = null;
     }
 }
 
@@ -5684,6 +5781,12 @@ async function renderTaxiPage() {
         c += '</div>';
         
         container.innerHTML = c;
+
+        // ✅ ابدأ تتبع موقع الزبون تلقائياً — إذا كانت الرحلة مقبولة أو قيد التنفيذ
+        if (ride.status === 'accepted' || ride.status === 'in_progress') {
+            setTimeout(function() { startClientTracking(ride.id); }, 100);
+        }
+
         return; // لا نعرض واجهة الطلب الجديدة
     }
 
@@ -5701,6 +5804,7 @@ async function renderTaxiPage() {
     c += '<input type="text" id="start-location" placeholder="ابحث عن مكان الانطلاق..." oninput="searchLocation(this, \'start\')" style="padding-left:35px;">';
     c += '<i class="fa-solid fa-trash" onclick="clearLocation(\'start\')" style="position:absolute; left:10px; top:15px; color:#e74c3c; cursor:pointer; display:none;" id="clear-start"></i>';
     c += '</div>';
+    c += '<button class="btn btn-accent btn-sm" onclick="useCurrentLocation(\'start\')" style="width:100%; margin-top:5px;"><i class="fa-solid fa-location-crosshairs"></i> استخدم موقعي الحالي</button>';
     c += '<div id="start-suggestions" class="hidden" style="background:white; border:1px solid #ddd; border-radius:5px; margin-top:5px; max-height:150px; overflow-y:auto; position:relative; z-index:1000;"></div>';
     c += '<button id="btn-confirm-start" class="btn btn-primary btn-sm hidden" onclick="confirmStartLocation()" style="width:100%; margin-top:5px;">تأكيد نقطة الانطلاق</button>';
     c += '</div>';
@@ -5899,6 +6003,77 @@ function searchLocation(inputElement, type) {
     }, 500); // 500 مللي ثانية
 }
 
+// ✅ استخدام الموقع الحالي — ملء حقل نقطة الانطلاق
+function useCurrentLocation(type) {
+    if (!navigator.geolocation) {
+        return Swal.fire('تنبيه', 'المتصفح لا يدعم تحديد الموقع', 'warning');
+    }
+
+    Swal.fire({ title: 'جاري تحديد موقعك...', allowOutsideClick: false, didOpen: function() { Swal.showLoading(); } });
+
+    navigator.geolocation.getCurrentPosition(
+        function(pos) {
+            var lat = pos.coords.latitude;
+            var lng = pos.coords.longitude;
+            var latLng = [lat, lng];
+
+            // ✅ البحث العكسي للحصول على اسم المكان
+            fetch('https://nominatim.openstreetmap.org/reverse?format=json&lat=' + lat + '&lon=' + lng + '&accept-language=ar')
+                .then(function(res) { return res.json(); })
+                .then(function(data) {
+                    var placeName = (data && data.display_name) ? data.display_name : (lat.toFixed(5) + ', ' + lng.toFixed(5));
+
+                    // ✅ ملء الحقل والمتغير والعلامة
+                    if (type === 'start') {
+                        window.startLatLng = latLng;
+                        document.getElementById('start-location').value = placeName;
+                        if (startMarker) map.removeLayer(startMarker);
+                        startMarker = L.marker(latLng).addTo(map).bindPopup('نقطة الانطلاق').openPopup();
+                        document.getElementById('clear-start').style.display = 'block';
+                        document.getElementById('btn-confirm-start').classList.remove('hidden');
+                        map.setView(latLng, 16);
+                    } else if (type === 'end') {
+                        window.endLatLng = latLng;
+                        document.getElementById('end-location').value = placeName;
+                        if (endMarker) map.removeLayer(endMarker);
+                        endMarker = L.marker(latLng).addTo(map).bindPopup('نقطة الوصول').openPopup();
+                        document.getElementById('clear-end').style.display = 'block';
+                        document.getElementById('btn-confirm-end').classList.remove('hidden');
+                        map.setView(latLng, 16);
+                    }
+
+                    Swal.close();
+                })
+                .catch(function() {
+                    // في حال فشل الاتصال — نعرض الإحداثيات كنص
+                    var placeName = lat.toFixed(5) + ', ' + lng.toFixed(5);
+                    if (type === 'start') {
+                        window.startLatLng = latLng;
+                        document.getElementById('start-location').value = placeName;
+                        if (startMarker) map.removeLayer(startMarker);
+                        startMarker = L.marker(latLng).addTo(map).bindPopup('نقطة الانطلاق').openPopup();
+                        document.getElementById('clear-start').style.display = 'block';
+                        document.getElementById('btn-confirm-start').classList.remove('hidden');
+                        map.setView(latLng, 16);
+                    } else if (type === 'end') {
+                        window.endLatLng = latLng;
+                        document.getElementById('end-location').value = placeName;
+                        if (endMarker) map.removeLayer(endMarker);
+                        endMarker = L.marker(latLng).addTo(map).bindPopup('نقطة الوصول').openPopup();
+                        document.getElementById('clear-end').style.display = 'block';
+                        document.getElementById('btn-confirm-end').classList.remove('hidden');
+                        map.setView(latLng, 16);
+                    }
+                    Swal.close();
+                });
+        },
+        function(err) {
+            Swal.fire('تنبيه', 'تعذر الحصول على موقعك. تحقق من إذن الموقع.', 'warning');
+        },
+        { timeout: 10000, enableHighAccuracy: true }
+    );
+}
+
 // ==========================================
 // 3. دوال التأكيد وحساب المسار
 // ==========================================
@@ -6006,6 +6181,18 @@ async function submitRideRequest() {
     Swal.fire({ title: 'جاري إرسال الطلب...', allowOutsideClick: false, didOpen: function() { Swal.showLoading(); } });
 
     try {
+        // ✅ احصل على موقع الزبون الحالي (إن أمكن)
+        var clientLat = null, clientLng = null;
+        try {
+            var pos = await new Promise(function(resolve, reject) {
+                navigator.geolocation.getCurrentPosition(resolve, reject, { timeout: 5000, enableHighAccuracy: true });
+            });
+            clientLat = pos.coords.latitude;
+            clientLng = pos.coords.longitude;
+        } catch (geoErr) {
+            console.warn('[geo]', geoErr);
+        }
+
         var res = await _supabase.from('rides').insert([{
             client_id: currentUser.id,
             start_location: start,
@@ -6014,7 +6201,9 @@ async function submitRideRequest() {
             pricing_type: 'per_km',
             distance_km: distance,
             price: price,
-            status: 'pending'
+            status: 'pending',
+            client_lat: clientLat,
+            client_lng: clientLng
         }]);
 
         if (res.error) throw new Error(res.error.message);
@@ -6083,56 +6272,163 @@ async function confirmRidePayment(rideId) {
     }
 }
 
-// دالة عرض التتبع المباشر للراكب
-async function showLiveTracking(ride) {
+// ✅ دالة حساب المسافة (Haversine) — بالكيلومتر
+function haversineKm(lat1, lng1, lat2, lng2) {
+    var R = 6371;
+    var dLat = (lat2 - lat1) * Math.PI / 180;
+    var dLng = (lng2 - lng1) * Math.PI / 180;
+    var a = Math.sin(dLat/2) * Math.sin(dLat/2) +
+            Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+            Math.sin(dLng/2) * Math.sin(dLng/2);
+    var c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+    return R * c;
+}
+
+// ✅ تنسيق المسافة
+function formatDistance(km) {
+    if (km < 1) return Math.round(km * 1000) + ' متر';
+    return km.toFixed(1) + ' كم';
+}
+
+// ✅ حساب ETA (بالدقائق) — سرعة متوسطة 30 كم/س
+function formatEta(km) {
+    var minutes = Math.round((km / 30) * 60);
+    if (minutes < 1) return 'أقل من دقيقة';
+    return minutes + ' دقيقة';
+}
+
+async function showLiveTracking(rideId, isDriver) {
     var container = document.getElementById('page-taxi');
-    
-    var c = '<h2 style="color:var(--primary); margin-bottom:15px;"><i class="fa-solid fa-map-location-dot"></i> تتبع الرحلة</h2>';
-    c += '<div class="card" style="padding:0; overflow:hidden;">';
-    c += '<div id="tracking-map" style="width:100%; height:400px; background:#eee;"></div>';
-    c += '</div>';
-    c += '<button class="btn btn-danger" onclick="cancelTracking()" style="margin-top:15px;">إغلاق التتبع</button>';
-    
-    container.innerHTML = c;
-    
+    if (!container) return;
+
+    // ✅ اجلب الرحلة من Supabase (لأن الاستدعاء يمرر رقم الرحلة)
+    var rideRes = await _supabase.from('rides').select('*').eq('id', rideId).single();
+    if (rideRes.error || !rideRes.data) {
+        return Swal.fire('خطأ', 'لم يتم العثور على الرحلة', 'error');
+    }
+    var ride = rideRes.data;
+
+    // ✅ احفظ التتبع الحالي إن وجد (إن كنا سائقاً — توقف تتبع عند إغلاق التتبع)
+    container.innerHTML =
+        '<h2 style="color:var(--primary); margin-bottom:15px;"><i class="fa-solid fa-map-location-dot"></i> تتبع الرحلة</h2>' +
+        '<div class="card" style="padding:12px;">' +
+            // الخط الأفقي (Progress Bar) فوق الخريطة
+            '<div style="display:flex; align-items:center; gap:8px; margin-bottom:8px;">' +
+                '<i class="fa-solid fa-user" style="color:#3498db; font-size:18px;"></i>' +
+                '<div id="progress-track" style="position:relative; flex:1; height:8px; border-radius:4px; background:#eee; overflow:hidden;">' +
+                    '<div id="progress-fill" style="position:absolute; left:0; top:0; height:100%; width:0%; background:linear-gradient(90deg,var(--primary),var(--accent)); transition:width 0.5s;"></div>' +
+                    '<i id="progress-car" class="fa-solid fa-car" style="position:absolute; top:-8px; left:0%; transform:translateX(-50%); color:#f39c12; font-size:16px; transition:left 0.5s;"></i>' +
+                '</div>' +
+                '<i class="fa-solid fa-flag-checkered" style="color:var(--accent); font-size:18px;"></i>' +
+            '</div>' +
+            // المسافة + ETA
+            '<div style="display:flex; justify-content:space-between; font-size:12px; color:var(--text-muted);">' +
+                '<span id="tracking-distance">—</span>' +
+                '<span id="tracking-eta">—</span>' +
+            '</div>' +
+        '</div>' +
+        '<div class="card" style="padding:0; overflow:hidden;">' +
+            '<div id="tracking-map" style="width:100%; height:400px; background:#eee;"></div>' +
+        '</div>' +
+        '<button class="btn btn-danger" onclick="cancelTracking()" style="margin-top:15px;">إغلاق التتبع</button>';
+
     // تهيئة الخريطة
-    var map = L.map('tracking-map').setView([ride.start_lat || 32.8872, ride.start_lng || 13.1913], 14);
+    var map = L.map('tracking-map').setView([ride.client_lat || 32.8872, ride.client_lng || 13.1913], 14);
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(map);
-    
+
     var driverMarker = null;
     var clientMarker = null;
-    
-    // تحديث المواقع كل 5 ثواني
+    var solidLine = null;   // ✅ الخط المتصل (نقطة البداية → السائق الحالي)
+    var dashedLine = null;  // ✅ الخط المكسّر (السائق الحالي → الزبون)
+
+    // ✅ دالة تحديث الخريطة + الخطوط + المسافة + ETA
+    function updateTrackingUI(data) {
+        var dLat = data.driver_lat, dLng = data.driver_lng;
+        var cLat = data.client_lat, cLng = data.client_lng;
+        var sLat = data.start_lat || dLat;
+        var sLng = data.start_lng || dLng;
+
+        // --- تحديث علامة السائق ---
+        if (dLat && dLng) {
+            if (driverMarker) {
+                driverMarker.setLatLng([dLat, dLng]);
+            } else {
+                driverMarker = L.marker([dLat, dLng], {
+                    icon: L.divIcon({ html: '<i class="fa-solid fa-car" style="font-size:24px; color:#f39c12;"></i>', className: 'custom-icon' })
+                }).addTo(map);
+            }
+        }
+
+        // --- تحديث علامة الزبون ---
+        if (cLat && cLng) {
+            if (clientMarker) {
+                clientMarker.setLatLng([cLat, cLng]);
+            } else {
+                clientMarker = L.marker([cLat, cLng], {
+                    icon: L.divIcon({ html: '<i class="fa-solid fa-user" style="font-size:24px; color:#3498db;"></i>', className: 'custom-icon' })
+                }).addTo(map);
+            }
+        }
+
+        // --- حساب المسافة المتبقية (السائق → الزبون) ---
+        if (dLat && dLng && cLat && cLng) {
+            var distKm = haversineKm(dLat, dLng, cLat, cLng) * 1.3; // معامل 1.3 للطرق
+            var distEl = document.getElementById('tracking-distance');
+            var etaEl = document.getElementById('tracking-eta');
+            if (distEl) distEl.innerText = 'المسافة: ' + formatDistance(distKm);
+            if (etaEl) etaEl.innerText = 'الوقت: ' + formatEta(distKm);
+
+            // --- تحديث الخط الأفقي ---
+            var totalDist = haversineKm(sLat, sLng, cLat, cLng) * 1.3;
+            var progress = 0;
+            if (totalDist > 0) {
+                progress = Math.min(100, Math.max(0, ((totalDist - distKm) / totalDist) * 100));
+            }
+            var fill = document.getElementById('progress-fill');
+            var car = document.getElementById('progress-car');
+            if (fill) fill.style.width = progress + '%';
+            if (car) car.style.left = progress + '%';
+
+            // --- الخط المتصل (نقطة البداية → السائق) ---
+            if (solidLine) map.removeLayer(solidLine);
+            if (sLat && sLng && (sLat !== dLat || sLng !== dLng)) {
+                solidLine = L.polyline([[sLat, sLng], [dLat, dLng]], {
+                    color: 'var(--primary)', weight: 4, opacity: 0.9
+                }).addTo(map);
+            }
+
+            // --- الخط المكسّر (السائق → الزبون) ---
+            if (dashedLine) map.removeLayer(dashedLine);
+            dashedLine = L.polyline([[dLat, dLng], [cLat, cLng]], {
+                color: 'var(--accent)', weight: 4, opacity: 0.9, dashArray: '10, 10'
+            }).addTo(map);
+
+            // --- احتواء الخريطة على العلامات ---
+            var bounds = L.latLngBounds([[dLat, dLng], [cLat, cLng]]);
+            map.fitBounds(bounds, { padding: [30, 30] });
+        }
+    }
+
+    // ✅ استدعاء فوري أول مرة
+    updateTrackingUI(ride);
+
+    // ✅ تحديث كل 5 ثوانٍ
+    if (window.trackingInterval) clearInterval(window.trackingInterval);
     window.trackingInterval = setInterval(async function() {
-        var res = await _supabase.from('rides').select('driver_lat, driver_lng, client_lat, client_lng, status').eq('id', ride.id).single();
+        var res = await _supabase.from('rides')
+            .select('driver_lat, driver_lng, client_lat, client_lng, start_lat, start_lng, status')
+            .eq('id', rideId).single();
         if (res.data) {
-            // تحديث علامة السائق
-            if (res.data.driver_lat && res.data.driver_lng) {
-                if (driverMarker) {
-                    driverMarker.setLatLng([res.data.driver_lat, res.data.driver_lng]);
-                } else {
-                    driverMarker = L.marker([res.data.driver_lat, res.data.driver_lng], {
-                        icon: L.divIcon({ html: '<i class="fa-solid fa-car" style="font-size:24px; color:#f39c12;"></i>', className: 'custom-icon' })
-                    }).addTo(map);
-                }
-            }
-            
-            // تحديث علامة الراكب
-            if (res.data.client_lat && res.data.client_lng) {
-                if (clientMarker) {
-                    clientMarker.setLatLng([res.data.client_lat, res.data.client_lng]);
-                } else {
-                    clientMarker = L.marker([res.data.client_lat, res.data.client_lng], {
-                        icon: L.divIcon({ html: '<i class="fa-solid fa-user" style="font-size:24px; color:#3498db;"></i>', className: 'custom-icon' })
-                    }).addTo(map);
-                }
-            }
+            updateTrackingUI(res.data);
         }
     }, 5000);
 }
 
 function cancelTracking() {
     if (window.trackingInterval) clearInterval(window.trackingInterval);
+    // ✅ أوقف تتبع السائق والزبون
+    stopDriverTracking();
+    stopClientTracking();
     renderTaxiPage(); // العودة لصفحة التاكسي
 }
 
